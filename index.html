@@ -198,9 +198,29 @@
                 <h3 class="text-base font-bold text-slate-900">Who Has to Pay Whom</h3>
                 <p class="text-xs text-slate-500">Combined single settlement across all selected trips</p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                  <button type="button" data-settlement-view="transfers" class="settlement-view-btn rounded-md bg-white px-2.5 py-1 font-semibold text-slate-900 shadow-sm">By Transfer</button>
+                  <button type="button" data-settlement-view="person" class="settlement-view-btn rounded-md px-2.5 py-1 font-medium text-slate-600">By Person</button>
+                </div>
                 <span id="badgeSettledProgress" class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">0/0 paid</span>
                 <span id="badgeSelectedTrips" class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">All Trips</span>
+              </div>
+            </div>
+
+            <!-- Settlement Summary Strip -->
+            <div id="settlementSummaryStrip" class="mb-4 grid grid-cols-3 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-center">
+              <div>
+                <p class="text-[11px] font-medium text-slate-500">Total to Settle</p>
+                <p id="sumTotalSettle" class="text-sm font-bold text-slate-900">₹0</p>
+              </div>
+              <div>
+                <p class="text-[11px] font-medium text-emerald-600">Already Paid</p>
+                <p id="sumAlreadyPaid" class="text-sm font-bold text-emerald-700">₹0</p>
+              </div>
+              <div>
+                <p class="text-[11px] font-medium text-rose-600">Remaining Due</p>
+                <p id="sumRemainingDue" class="text-sm font-bold text-rose-700">₹0</p>
               </div>
             </div>
 
@@ -315,79 +335,84 @@
 
   <!-- MODAL: Add / Edit Expense -->
   <div id="modalExpense" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-    <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-      <div class="mb-4 flex items-center justify-between">
+    <div class="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 id="modalExpenseTitle" class="text-lg font-bold text-slate-900">Add Expense</h3>
         <button id="btnCloseExpenseModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
           <i data-lucide="x" class="h-5 w-5"></i>
         </button>
       </div>
-      <form id="formExpense" class="space-y-4">
+      <form id="formExpense" class="space-y-5">
         <input type="hidden" id="expId" value="" />
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label for="expTrip" class="mb-1 block text-xs font-semibold text-slate-700">Trip</label>
-            <select id="expTrip" required class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"></select>
-          </div>
-          <div>
-            <label for="expCategory" class="mb-1 block text-xs font-semibold text-slate-700">Category</label>
-            <select id="expCategory" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none">
-              <option value="Food">Food &amp; Drinks</option>
-              <option value="Stay">Stay &amp; Hotel</option>
-              <option value="Travel">Travel &amp; Fuel</option>
-              <option value="Activity">Activities</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
-        </div>
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <!-- Left Side: Expense Info -->
+          <div class="space-y-4">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label for="expTrip" class="mb-1 block text-xs font-semibold text-slate-700">Trip</label>
+                <select id="expTrip" required class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"></select>
+              </div>
+              <div>
+                <label for="expCategory" class="mb-1 block text-xs font-semibold text-slate-700">Category</label>
+                <select id="expCategory" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none">
+                  <option value="Food">Food &amp; Drinks</option>
+                  <option value="Stay">Stay &amp; Hotel</option>
+                  <option value="Travel">Travel &amp; Fuel</option>
+                  <option value="Activity">Activities</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
 
-        <div>
-          <label for="expDesc" class="mb-1 block text-xs font-semibold text-slate-700">Description</label>
-          <input id="expDesc" type="text" required placeholder="e.g., Beach Shack Dinner" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
-        </div>
+            <div>
+              <label for="expDesc" class="mb-1 block text-xs font-semibold text-slate-700">Description</label>
+              <input id="expDesc" type="text" required placeholder="e.g., Beach Shack Dinner" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+            </div>
 
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label for="expAmount" class="mb-1 block text-xs font-semibold text-slate-700">Total Amount</label>
-            <input id="expAmount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none" />
-          </div>
-          <div>
-            <label for="expDate" class="mb-1 block text-xs font-semibold text-slate-700">Expense Date</label>
-            <input id="expDate" type="date" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
-          </div>
-        </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label for="expAmount" class="mb-1 block text-xs font-semibold text-slate-700">Total Amount</label>
+                <input id="expAmount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+              </div>
+              <div>
+                <label for="expDate" class="mb-1 block text-xs font-semibold text-slate-700">Expense Date</label>
+                <input id="expDate" type="date" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+              </div>
+            </div>
 
-        <!-- Payer Mode: Single vs Multi-Payer -->
-        <div>
-          <div class="mb-1.5 flex items-center justify-between">
-            <label class="text-xs font-semibold text-slate-700">Who Paid?</label>
-            <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-              <button type="button" data-payer-mode="single" class="payer-mode-btn rounded-md bg-white px-2.5 py-1 font-semibold text-slate-900 shadow-sm">Single Payer</button>
-              <button type="button" data-payer-mode="multi" class="payer-mode-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Multiple Payers</button>
+            <!-- Payer Mode: Single vs Multi-Payer -->
+            <div>
+              <div class="mb-1.5 flex items-center justify-between">
+                <label class="text-xs font-semibold text-slate-700">Who Paid?</label>
+                <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                  <button type="button" data-payer-mode="single" class="payer-mode-btn rounded-md bg-white px-2.5 py-1 font-semibold text-slate-900 shadow-sm">Single Payer</button>
+                  <button type="button" data-payer-mode="multi" class="payer-mode-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Multiple Payers</button>
+                </div>
+              </div>
+              <div id="singlePayerContainer">
+                <select id="expPaidBy" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"></select>
+              </div>
+              <div id="multiPayerContainer" class="hidden max-h-48 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3"></div>
             </div>
           </div>
-          <div id="singlePayerContainer">
-            <select id="expPaidBy" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"></select>
-          </div>
-          <div id="multiPayerContainer" class="hidden space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3"></div>
-        </div>
 
-        <!-- Split Mode: Equal / Exact / Percent / Shares -->
-        <div>
-          <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs font-semibold text-slate-700">Split Mode</label>
-            <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-              <button type="button" data-split-mode="equal" class="split-mode-btn rounded-md bg-white px-2.5 py-1 font-semibold text-slate-900 shadow-sm">Equal</button>
-              <button type="button" data-split-mode="exact" class="split-mode-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Exact</button>
-              <button type="button" data-split-mode="percent" class="split-mode-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Percent %</button>
-              <button type="button" data-split-mode="shares" class="split-mode-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Shares (x)</button>
+          <!-- Right Side: Split Mode -->
+          <div class="flex flex-col">
+            <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <label class="text-xs font-semibold text-slate-700">Split Mode</label>
+              <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button type="button" data-split-mode="equal" class="split-mode-btn rounded-md bg-white px-2.5 py-1 font-semibold text-slate-900 shadow-sm">Equal</button>
+                <button type="button" data-split-mode="exact" class="split-mode-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Exact</button>
+                <button type="button" data-split-mode="percent" class="split-mode-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Percent %</button>
+                <button type="button" data-split-mode="shares" class="split-mode-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Shares (x)</button>
+              </div>
             </div>
+            <div id="expSplitParticipants" class="max-h-72 flex-1 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3"></div>
+            <p id="expSplitValidation" class="mt-1.5 hidden text-xs font-medium text-rose-600"></p>
           </div>
-          <div id="expSplitParticipants" class="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3"></div>
-          <p id="expSplitValidation" class="mt-1 hidden text-xs font-medium text-rose-600"></p>
         </div>
 
-        <div class="flex justify-end gap-2 pt-2">
+        <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
           <button id="btnCancelExpenseModal" type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
           <button type="submit" class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Save Expense</button>
         </div>
@@ -688,6 +713,8 @@
     let categoryChartInstance = null;
     let currentSplitMode = 'equal';
     let currentPayerMode = 'single';
+    let settlementViewMode = 'transfers';
+    const expandedTransferKeys = {};
     let pendingConfirmCallback = null;
 
     function isReadOnly() {
@@ -1094,7 +1121,7 @@
 
       renderComparisonBanner(transfers.length, separateTransferCount, perTripResults.length);
       renderTripChips();
-      renderSettlementList(transfers);
+      renderSettlementList(transfers, balances, perTripResults);
       renderBalancesTable(balances);
       const cloudBadge = document.getElementById('cloudSyncBadge');
       const cloudStatusText = document.getElementById('cloudSyncStatusText');
@@ -1170,10 +1197,35 @@
       }).join('');
     }
 
-    function renderSettlementList(transfers) {
+    function renderSettlementList(transfers, balances = [], perTripResults = []) {
       const container = document.getElementById('settlementList');
       const progressBadge = document.getElementById('badgeSettledProgress');
       const settledMap = state.settledTransfers || {};
+
+      // Sync view toggle buttons
+      document.querySelectorAll('.settlement-view-btn').forEach(btn => {
+        if (btn.dataset.settlementView === settlementViewMode) {
+          btn.classList.add('bg-white', 'font-semibold', 'text-slate-900', 'shadow-sm');
+          btn.classList.remove('font-medium', 'text-slate-600');
+        } else {
+          btn.classList.remove('bg-white', 'font-semibold', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('font-medium', 'text-slate-600');
+        }
+      });
+
+      const totalToSettle = transfers.reduce((s, t) => s + t.amount, 0);
+      const alreadyPaid = transfers.reduce((s, t) => {
+        const key = `${t.fromId}->${t.toId}:${t.amount}`;
+        return s + (settledMap[key] ? t.amount : 0);
+      }, 0);
+      const remainingDue = Math.max(0, Math.round((totalToSettle - alreadyPaid) * 100) / 100);
+
+      const sumTotalEl = document.getElementById('sumTotalSettle');
+      const sumPaidEl = document.getElementById('sumAlreadyPaid');
+      const sumRemEl = document.getElementById('sumRemainingDue');
+      if (sumTotalEl) sumTotalEl.textContent = formatMoney(totalToSettle);
+      if (sumPaidEl) sumPaidEl.textContent = formatMoney(alreadyPaid);
+      if (sumRemEl) sumRemEl.textContent = formatMoney(remainingDue);
 
       if (state.selectedTripIds.length === 0) {
         if (progressBadge) progressBadge.textContent = '0/0 paid';
@@ -1193,55 +1245,207 @@
         return;
       }
 
-      let paidCount = 0;
-      container.innerHTML = transfers.map(t => {
-        const key = `${t.fromId}->${t.toId}:${t.amount}`;
-        const isPaid = Boolean(settledMap[key]);
-        if (isPaid) paidCount++;
-
-        return `
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
-            isPaid
-              ? 'border-emerald-200 bg-emerald-50/40 opacity-75'
-              : 'border-slate-200 bg-slate-50/70 hover:border-emerald-300 hover:bg-emerald-50/30'
-          }">
-            <div class="flex items-center gap-2.5">
-              <div class="flex h-8 w-8 items-center justify-center rounded-full bg-rose-100 text-xs font-bold text-rose-700">
-                ${escapeHtml(t.fromName.slice(0, 2).toUpperCase())}
-              </div>
-              <i data-lucide="arrow-right" class="h-3.5 w-3.5 text-slate-400"></i>
-              <div class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">
-                ${escapeHtml(t.toName.slice(0, 2).toUpperCase())}
-              </div>
-              <div class="text-sm ${isPaid ? 'line-through text-slate-400' : ''}">
-                <span class="font-semibold text-slate-900">${escapeHtml(t.fromName)}</span>
-                <span class="mx-1 text-slate-500">has to pay</span>
-                <span class="font-semibold text-slate-900">${escapeHtml(t.toName)}</span>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="rounded-lg px-3 py-1 text-sm font-bold shadow-sm ${
-                isPaid ? 'bg-slate-200 text-slate-600' : 'bg-emerald-600 text-white'
-              }">${formatMoney(t.amount)}</span>
-              <button type="button" data-toggle-settled="${escapeHtml(key)}" ${isReadOnly() ? 'disabled' : ''}
-                class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
-                  isReadOnly() ? 'cursor-not-allowed opacity-60 ' : ''
-                }${
-                  isPaid
-                    ? 'border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                }">
-                <i data-lucide="${isPaid ? 'check-circle-2' : 'circle'}" class="h-3.5 w-3.5"></i>
-                <span>${isPaid ? 'Paid' : 'Mark Paid'}</span>
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
-
+      const paidCount = transfers.filter(t => settledMap[`${t.fromId}->${t.toId}:${t.amount}`]).length;
       if (progressBadge) {
         progressBadge.textContent = `${paidCount}/${transfers.length} paid`;
       }
+
+      if (settlementViewMode === 'person') {
+        // Group transfers by Payer (Who Owes) and Receiver (Who Gets Back)
+        const byDebtor = {};
+        const byCreditor = {};
+        transfers.forEach(t => {
+          if (!byDebtor[t.fromId]) byDebtor[t.fromId] = { name: t.fromName, total: 0, items: [] };
+          byDebtor[t.fromId].total = Math.round((byDebtor[t.fromId].total + t.amount) * 100) / 100;
+          byDebtor[t.fromId].items.push(t);
+
+          if (!byCreditor[t.toId]) byCreditor[t.toId] = { name: t.toName, total: 0, items: [] };
+          byCreditor[t.toId].total = Math.round((byCreditor[t.toId].total + t.amount) * 100) / 100;
+          byCreditor[t.toId].items.push(t);
+        });
+
+        const debtorCards = Object.entries(byDebtor).map(([pid, group]) => {
+          const bal = balances.find(b => b.id === pid);
+          return `
+            <div class="rounded-xl border border-rose-200 bg-rose-50/30 p-3.5">
+              <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="flex h-7 w-7 items-center justify-center rounded-full bg-rose-100 text-xs font-bold text-rose-700">
+                    ${escapeHtml(group.name.slice(0, 2).toUpperCase())}
+                  </div>
+                  <div>
+                    <span class="text-sm font-bold text-slate-900">${escapeHtml(group.name)}</span>
+                    <span class="ml-1.5 text-xs text-rose-700 font-semibold">has to pay ${formatMoney(group.total)}</span>
+                  </div>
+                </div>
+                ${bal ? `<span class="text-[11px] text-slate-500">Paid ${formatMoney(bal.paid)} · Share ${formatMoney(bal.share)}</span>` : ''}
+              </div>
+              <div class="space-y-1.5 pl-9">
+                ${group.items.map(t => {
+                  const key = `${t.fromId}->${t.toId}:${t.amount}`;
+                  const isPaid = Boolean(settledMap[key]);
+                  return `
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+                      <span class="${isPaid ? 'line-through text-slate-400' : 'text-slate-700'}">Pay <strong>${escapeHtml(t.toName)}</strong></span>
+                      <div class="flex items-center gap-2">
+                        <span class="font-bold ${isPaid ? 'text-slate-400' : 'text-emerald-700'}">${formatMoney(t.amount)}</span>
+                        <button type="button" data-toggle-settled="${escapeHtml(key)}" ${isReadOnly() ? 'disabled' : ''}
+                          class="rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                            isPaid ? 'border-emerald-300 bg-emerald-100 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          }">${isPaid ? 'Paid' : 'Mark Paid'}</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const creditorCards = Object.entries(byCreditor).map(([pid, group]) => {
+          const bal = balances.find(b => b.id === pid);
+          return `
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/30 p-3.5">
+              <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">
+                    ${escapeHtml(group.name.slice(0, 2).toUpperCase())}
+                  </div>
+                  <div>
+                    <span class="text-sm font-bold text-slate-900">${escapeHtml(group.name)}</span>
+                    <span class="ml-1.5 text-xs text-emerald-700 font-semibold">gets back ${formatMoney(group.total)}</span>
+                  </div>
+                </div>
+                ${bal ? `<span class="text-[11px] text-slate-500">Paid ${formatMoney(bal.paid)} · Share ${formatMoney(bal.share)}</span>` : ''}
+              </div>
+              <div class="flex flex-wrap gap-1.5 pl-9">
+                ${group.items.map(t => {
+                  const key = `${t.fromId}->${t.toId}:${t.amount}`;
+                  const isPaid = Boolean(settledMap[key]);
+                  return `
+                    <span class="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] ${
+                      isPaid ? 'border-emerald-200 bg-emerald-100/70 text-emerald-800 line-through' : 'border-slate-200 bg-white text-slate-700'
+                    }">
+                      From <strong>${escapeHtml(t.fromName)}</strong>: ${formatMoney(t.amount)}
+                    </span>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <p class="mb-2 text-xs font-bold uppercase tracking-wider text-rose-700">Members Who Have to Pay</p>
+              <div class="space-y-2.5">${debtorCards}</div>
+            </div>
+            <div>
+              <p class="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-700">Members Who Receive Money</p>
+              <div class="space-y-2.5">${creditorCards}</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Default: By Transfer view with expandable per-trip calculation details
+      container.innerHTML = transfers.map(t => {
+        const key = `${t.fromId}->${t.toId}:${t.amount}`;
+        const isPaid = Boolean(settledMap[key]);
+        const isExpanded = Boolean(expandedTransferKeys[key]);
+
+        const fromBal = balances.find(b => b.id === t.fromId);
+        const toBal = balances.find(b => b.id === t.toId);
+
+        let detailHtml = '';
+        if (isExpanded) {
+          const tripRows = perTripResults.map(item => {
+            const tripExp = state.expenses.filter(e => e.tripId === item.trip.id);
+            const tripSolved = solveSettlement(tripExp);
+            const fTrip = tripSolved.balances.find(b => b.id === t.fromId);
+            const tTrip = tripSolved.balances.find(b => b.id === t.toId);
+            const fNet = fTrip ? fTrip.net : 0;
+            const tNet = tTrip ? tTrip.net : 0;
+            if (Math.abs(fNet) < 0.01 && Math.abs(tNet) < 0.01) return '';
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 text-[11px] border border-slate-100">
+                <span class="font-semibold text-slate-700">${escapeHtml(item.trip.name)}</span>
+                <div class="flex items-center gap-3">
+                  <span class="${fNet < 0 ? 'text-rose-600' : 'text-emerald-600'}">${escapeHtml(t.fromName)}: ${fNet > 0 ? '+' : ''}${formatMoney(fNet)}</span>
+                  <span class="${tNet < 0 ? 'text-rose-600' : 'text-emerald-600'}">${escapeHtml(t.toName)}: ${tNet > 0 ? '+' : ''}${formatMoney(tNet)}</span>
+                </div>
+              </div>
+            `;
+          }).filter(Boolean).join('');
+
+          detailHtml = `
+            <div class="mt-3 space-y-2 border-t border-slate-200/80 pt-3 text-xs">
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div class="rounded-lg bg-white p-2.5 border border-slate-100">
+                  <p class="font-semibold text-rose-700">${escapeHtml(t.fromName)} (Payer)</p>
+                  <p class="text-[11px] text-slate-600">Paid: ${formatMoney(fromBal ? fromBal.paid : 0)} · Fair Share: ${formatMoney(fromBal ? fromBal.share : 0)}</p>
+                  <p class="text-[11px] font-bold text-rose-600">Total Net Owed: ${formatMoney(fromBal ? Math.abs(fromBal.net) : t.amount)}</p>
+                </div>
+                <div class="rounded-lg bg-white p-2.5 border border-slate-100">
+                  <p class="font-semibold text-emerald-700">${escapeHtml(t.toName)} (Receiver)</p>
+                  <p class="text-[11px] text-slate-600">Paid: ${formatMoney(toBal ? toBal.paid : 0)} · Fair Share: ${formatMoney(toBal ? toBal.share : 0)}</p>
+                  <p class="text-[11px] font-bold text-emerald-600">Total Gets Back: +${formatMoney(toBal ? toBal.net : t.amount)}</p>
+                </div>
+              </div>
+              ${tripRows ? `<div><p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Trip-by-Trip Breakdown</p><div class="space-y-1">${tripRows}</div></div>` : ''}
+            </div>
+          `;
+        }
+
+        return `
+          <div class="rounded-xl border p-3.5 transition ${
+            isPaid
+              ? 'border-emerald-200 bg-emerald-50/40 opacity-80'
+              : 'border-slate-200 bg-slate-50/70 hover:border-emerald-300 hover:bg-emerald-50/30'
+          }">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <div class="flex h-8 w-8 items-center justify-center rounded-full bg-rose-100 text-xs font-bold text-rose-700">
+                  ${escapeHtml(t.fromName.slice(0, 2).toUpperCase())}
+                </div>
+                <i data-lucide="arrow-right" class="h-3.5 w-3.5 text-slate-400"></i>
+                <div class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">
+                  ${escapeHtml(t.toName.slice(0, 2).toUpperCase())}
+                </div>
+                <div class="text-sm ${isPaid ? 'line-through text-slate-400' : ''}">
+                  <span class="font-semibold text-slate-900">${escapeHtml(t.fromName)}</span>
+                  <span class="mx-1 text-slate-500">has to pay</span>
+                  <span class="font-semibold text-slate-900">${escapeHtml(t.toName)}</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-lg px-3 py-1 text-sm font-bold shadow-sm ${
+                  isPaid ? 'bg-slate-200 text-slate-600' : 'bg-emerald-600 text-white'
+                }">${formatMoney(t.amount)}</span>
+                <button type="button" data-toggle-detail="${escapeHtml(key)}"
+                  class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100">
+                  <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="h-3.5 w-3.5"></i>
+                  <span>Details</span>
+                </button>
+                <button type="button" data-toggle-settled="${escapeHtml(key)}" ${isReadOnly() ? 'disabled' : ''}
+                  class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                    isReadOnly() ? 'cursor-not-allowed opacity-60 ' : ''
+                  }${
+                    isPaid
+                      ? 'border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                  }">
+                  <i data-lucide="${isPaid ? 'check-circle-2' : 'circle'}" class="h-3.5 w-3.5"></i>
+                  <span>${isPaid ? 'Paid' : 'Mark Paid'}</span>
+                </button>
+              </div>
+            </div>
+            ${detailHtml}
+          </div>
+        `;
+      }).join('');
     }
 
     function renderBalancesTable(balances) {
@@ -2421,8 +2625,23 @@
         }
       });
 
-      // Toggle settled transfer
+      // Switch Who Has to Pay Whom view mode (By Transfer vs By Person)
+      document.querySelectorAll('.settlement-view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          settlementViewMode = btn.dataset.settlementView;
+          render();
+        });
+      });
+
+      // Toggle transfer details or settled status
       document.getElementById('settlementList').addEventListener('click', e => {
+        const detailBtn = e.target.closest('[data-toggle-detail]');
+        if (detailBtn) {
+          const dKey = detailBtn.dataset.toggleDetail;
+          expandedTransferKeys[dKey] = !expandedTransferKeys[dKey];
+          render();
+          return;
+        }
         const btn = e.target.closest('[data-toggle-settled]');
         if (!btn) return;
         if (isReadOnly()) {
