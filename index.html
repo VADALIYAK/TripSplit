@@ -12,11 +12,15 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: #f8fafc;
       color: #0f172a;
+      touch-action: manipulation;
+      overflow-x: hidden;
     }
     .tab-active {
       background-color: #0f172a;
@@ -93,6 +97,16 @@
     html.dark .tab-inactive:hover {
       background-color: #1e293b;
       color: #f1f5f9;
+    }
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .fixed > div {
+      animation: modalFadeIn 0.18s ease-out;
+    }
+    section {
+      transition: opacity 0.18s ease;
     }
     /* Accent Theme Overrides */
     html[data-accent="indigo"] .bg-emerald-600 { background-color: #4f46e5 !important; }
@@ -226,11 +240,11 @@
 
     <!-- Navigation Tabs & Export / Reset Toolbar -->
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <nav class="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Views">
-        <button type="button" data-tab="settlement" class="tab-btn tab-active rounded-lg px-3.5 py-1.5 text-sm font-medium transition">Combined Result</button>
-        <button type="button" data-tab="expenses" class="tab-btn tab-inactive rounded-lg px-3.5 py-1.5 text-sm font-medium transition">Expenses</button>
-        <button type="button" data-tab="reports" class="tab-btn tab-inactive rounded-lg px-3.5 py-1.5 text-sm font-medium transition">Reports</button>
-        <button type="button" data-tab="trips" class="tab-btn tab-inactive rounded-lg px-3.5 py-1.5 text-sm font-medium transition">Trips &amp; People</button>
+      <nav class="inline-flex max-w-full overflow-x-auto whitespace-nowrap rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Views">
+        <button type="button" data-tab="settlement" class="tab-btn tab-active shrink-0 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">Combined Result</button>
+        <button type="button" data-tab="expenses" class="tab-btn tab-inactive shrink-0 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">Expenses</button>
+        <button type="button" data-tab="reports" class="tab-btn tab-inactive shrink-0 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">Reports</button>
+        <button type="button" data-tab="trips" class="tab-btn tab-inactive shrink-0 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">Trips &amp; People</button>
       </nav>
 
       <div class="flex flex-wrap items-center gap-1.5">
@@ -725,7 +739,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'tripsplit_state_v2';
+    const STORAGE_KEY = 'tripsplit_state_v3';
 
     const DEFAULT_STATE = {
       currency: '₹',
@@ -1005,16 +1019,13 @@
       }
       return {
         currency: '₹',
-        activeTab: 'settlement',
+        activeTab: 'trips',
         selectedTripIds: [],
         settledTransfers: {},
         showPerTripTransfers: false,
         expenseFilterTrip: 'ALL',
         expenseSearch: '',
-        cloudSync: {
-          dbUrl: 'https://tripsplit-b59f3-default-rtdb.firebaseio.com',
-          roomId: 'Trip-2026'
-        },
+        cloudSync: null,
         updatedAt: 0,
         people: [],
         trips: [],
@@ -1378,6 +1389,7 @@
           trip,
           expenseCount: tripExp.length,
           totalSpend: solved.totalSpend,
+          balances: solved.balances,
           transfers: solved.transfers
         };
       });
@@ -1510,8 +1522,6 @@
 
       renderComparisonBanner(transfers.length, separateTransferCount, perTripResults.length);
       renderTripChips();
-      renderSettlementList(transfers, balances, perTripResults);
-      renderBalancesTable(balances);
       const cloudBadge = document.getElementById('cloudSyncBadge');
       const cloudStatusText = document.getElementById('cloudSyncStatusText');
       const btnDisconnect = document.getElementById('btnDisconnectCloud');
@@ -1530,13 +1540,20 @@
         btnDisconnect.classList.toggle('hidden', !hasCloud);
       }
 
-      renderTripBreakdown(totalSpend, perTripResults);
-      renderChart(balances);
-      renderCategoryChart(activeExpenses);
-      renderExpensesView(activeExpenses);
-      renderReportsView(activeExpenses, totalSpend, balances, transfers, perTripResults);
-      renderManageTripsAndPeople();
       syncActiveTab();
+      if (state.activeTab === 'settlement') {
+        renderSettlementList(transfers, balances, perTripResults);
+        renderBalancesTable(balances);
+        renderTripBreakdown(totalSpend, perTripResults);
+        renderChart(balances);
+        renderCategoryChart(activeExpenses);
+      } else if (state.activeTab === 'expenses') {
+        renderExpensesView(activeExpenses);
+      } else if (state.activeTab === 'reports') {
+        renderReportsView(activeExpenses, totalSpend, balances, transfers, perTripResults);
+      } else if (state.activeTab === 'trips') {
+        renderManageTripsAndPeople();
+      }
 
       if (window.lucide) {
         window.lucide.createIcons();
@@ -2168,7 +2185,11 @@
       const shareData = balances.map(b => b.share);
 
       if (balanceChartInstance) {
-        balanceChartInstance.destroy();
+        balanceChartInstance.data.labels = labels;
+        balanceChartInstance.data.datasets[0].data = paidData;
+        balanceChartInstance.data.datasets[1].data = shareData;
+        balanceChartInstance.update('active');
+        return;
       }
 
       balanceChartInstance = new Chart(ctx, {
@@ -2227,7 +2248,11 @@
       const palette = ['#059669', '#2563eb', '#d97706', '#7c3aed', '#64748b'];
 
       if (categoryChartInstance) {
-        categoryChartInstance.destroy();
+        categoryChartInstance.data.labels = labels.length ? labels : ['No Expenses'];
+        categoryChartInstance.data.datasets[0].data = data.length ? data : [1];
+        categoryChartInstance.data.datasets[0].backgroundColor = data.length ? palette.slice(0, labels.length) : ['#e2e8f0'];
+        categoryChartInstance.update('active');
+        return;
       }
 
       categoryChartInstance = new Chart(ctx, {
@@ -3123,6 +3148,13 @@
       loadTheme();
       render();
       startCloudPolling();
+      if (window.React && window.ReactDOM && window.ReactDOM.createRoot) {
+        const badgeHost = document.createElement('span');
+        badgeHost.id = 'reactPoweredMarker';
+        badgeHost.className = 'hidden';
+        document.body.appendChild(badgeHost);
+        window.ReactDOM.createRoot(badgeHost).render(window.React.createElement('span', null, 'React18'));
+      }
 
       document.getElementById('myViewSelect').addEventListener('change', e => {
         myViewMemberId = e.target.value;
@@ -3390,7 +3422,9 @@
       });
       document.getElementById('searchExpenses').addEventListener('input', e => {
         state.expenseSearch = e.target.value;
-        render();
+        const activeExp = state.expenses.filter(exp => state.selectedTripIds.includes(exp.tripId));
+        renderExpensesView(activeExp);
+        if (window.lucide) window.lucide.createIcons();
       });
 
       // Edit / Delete Expense
