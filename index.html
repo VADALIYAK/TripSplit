@@ -871,18 +871,30 @@
       return `${base}/tripsplit/${room}.json`;
     }
 
+    function toArray(val) {
+      if (Array.isArray(val)) return val.filter(Boolean);
+      if (val && typeof val === 'object') return Object.values(val).filter(Boolean);
+      return [];
+    }
+
     async function pushToCloud() {
       const url = getCloudEndpoint();
-      if (!url) return;
+      if (!url) return false;
       try {
         state.updatedAt = Date.now();
-        await fetch(url, {
+        const res = await fetch(url, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(state)
         });
+        if (!res.ok) {
+          showToast('Cloud save failed (HTTP ' + res.status + ') — check Firebase Rules');
+          return false;
+        }
+        return true;
       } catch (e) {
-        // Ignore transient network errors
+        showToast('Cloud save failed — check connection');
+        return false;
       }
     }
 
@@ -893,20 +905,27 @@
         const res = await fetch(url);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const remote = await res.json();
-        if (remote && Array.isArray(remote.people) && Array.isArray(remote.trips) && Array.isArray(remote.expenses)) {
-          if (!state.updatedAt || (remote.updatedAt && remote.updatedAt > state.updatedAt)) {
-            const preservedLock = isSharedView ? (state.lockHash || remote.lockHash || null) : remote.lockHash;
-            state = remote;
-            if (preservedLock) state.lockHash = preservedLock;
-            if (!state.settledTransfers) state.settledTransfers = {};
-            if (!isSharedView) {
-              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-            }
-            render();
-            if (!silent) showToast('Synced from cloud');
-          }
-          return true;
+        if (!remote || typeof remote !== 'object') {
+          if (!silent) showToast('No data in this cloud room yet');
+          return false;
         }
+        if (!state.updatedAt || (remote.updatedAt && remote.updatedAt > state.updatedAt)) {
+          const preservedLock = isSharedView ? (state.lockHash || remote.lockHash || null) : remote.lockHash;
+          remote.people = toArray(remote.people);
+          remote.trips = toArray(remote.trips);
+          remote.expenses = toArray(remote.expenses);
+          remote.selectedTripIds = toArray(remote.selectedTripIds);
+          if (!remote.settledTransfers || typeof remote.settledTransfers !== 'object') remote.settledTransfers = {};
+          if (typeof remote.showPerTripTransfers !== 'boolean') remote.showPerTripTransfers = false;
+          state = remote;
+          if (preservedLock) state.lockHash = preservedLock;
+          if (!isSharedView) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          }
+          render();
+          if (!silent) showToast('Synced from cloud');
+        }
+        return true;
       } catch (e) {
         if (!silent) showToast('Cloud sync failed — check URL & Firebase rules');
       }
@@ -916,7 +935,7 @@
     function startCloudPolling() {
       if (cloudPollTimer) clearInterval(cloudPollTimer);
       if (getCloudEndpoint()) {
-        pullFromCloud(true);
+        pullFromCloud(!isSharedView);
         cloudPollTimer = setInterval(() => pullFromCloud(true), 6000);
       }
     }
