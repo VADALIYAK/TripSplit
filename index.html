@@ -546,6 +546,7 @@
               <input id="cloudRoomId" type="text" placeholder="Room ID (e.g. goa-trip-2026)" class="min-w-[140px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none" />
               <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Connect</button>
               <button id="btnPullFromCloud" type="button" class="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50" title="Load existing data from this Firebase room">Pull Data</button>
+              <button id="btnCopyDirectCloudLink" type="button" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50" title="Copy direct editable link for your other devices">Direct Link</button>
               <button id="btnDisconnectCloud" type="button" class="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Off</button>
             </div>
           </div>
@@ -841,10 +842,22 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.people) && Array.isArray(parsed.trips) && Array.isArray(parsed.expenses)) {
-            if (!parsed.settledTransfers || typeof parsed.settledTransfers !== 'object') parsed.settledTransfers = {};
-            if (typeof parsed.showPerTripTransfers !== 'boolean') parsed.showPerTripTransfers = false;
-            return parsed;
+          if (parsed && typeof parsed === 'object') {
+            return {
+              currency: parsed.currency || '₹',
+              activeTab: parsed.activeTab || (parsed.cloudSync ? 'settlement' : 'trips'),
+              selectedTripIds: Array.isArray(parsed.selectedTripIds) ? parsed.selectedTripIds : [],
+              settledTransfers: (parsed.settledTransfers && typeof parsed.settledTransfers === 'object') ? parsed.settledTransfers : {},
+              showPerTripTransfers: Boolean(parsed.showPerTripTransfers),
+              expenseFilterTrip: parsed.expenseFilterTrip || 'ALL',
+              expenseSearch: parsed.expenseSearch || '',
+              cloudSync: parsed.cloudSync || null,
+              lockHash: parsed.lockHash || null,
+              updatedAt: parsed.updatedAt || 0,
+              people: Array.isArray(parsed.people) ? parsed.people : [],
+              trips: Array.isArray(parsed.trips) ? parsed.trips : [],
+              expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
+            };
           }
         }
       } catch (e) {
@@ -852,12 +865,17 @@
       }
       return {
         currency: '₹',
-        activeTab: 'trips',
+        activeTab: 'settlement',
         selectedTripIds: [],
         settledTransfers: {},
         showPerTripTransfers: false,
         expenseFilterTrip: 'ALL',
         expenseSearch: '',
+        cloudSync: {
+          dbUrl: 'https://tripsplit-b59f3-default-rtdb.firebaseio.com',
+          roomId: 'Trip-2026'
+        },
+        updatedAt: 0,
         people: [],
         trips: [],
         expenses: []
@@ -923,6 +941,8 @@
           if (!isSharedView) {
             try {
               localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                currency: state.currency || '₹',
+                activeTab: state.activeTab || 'settlement',
                 cloudSync: state.cloudSync,
                 people: [],
                 trips: [],
@@ -955,6 +975,8 @@
         try {
           if (cloudUrl) {
             localStorage.setItem(STORAGE_KEY, JSON.stringify({
+              currency: state.currency || '₹',
+              activeTab: state.activeTab || 'settlement',
               cloudSync: state.cloudSync,
               people: [],
               trips: [],
@@ -974,7 +996,8 @@
 
     function formatMoney(num) {
       const val = Math.round(Number(num) || 0);
-      return state.currency + val.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+      const cur = state.currency || '₹';
+      return cur + val.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     }
 
     function escapeHtml(str) {
@@ -1140,7 +1163,7 @@
     function render() {
       const { activeExpenses, totalSpend, balances, transfers, separateTransferCount, perTripResults } = computeCombinedSettlement();
 
-      document.getElementById('currencySelect').value = state.currency;
+      document.getElementById('currencySelect').value = state.currency || '₹';
 
       // KPIs
       document.getElementById('kpiTotalSpend').textContent = formatMoney(totalSpend);
@@ -2897,6 +2920,8 @@
         }
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            currency: state.currency || '₹',
+            activeTab: state.activeTab || 'settlement',
             cloudSync: state.cloudSync,
             people: [],
             trips: [],
@@ -2923,6 +2948,22 @@
         if (ok) {
           startCloudPolling();
           closeSettingsModal();
+        }
+      });
+
+      document.getElementById('btnCopyDirectCloudLink').addEventListener('click', () => {
+        if (!getCloudEndpoint()) {
+          showToast('Connect Cloud Sync first');
+          return;
+        }
+        const baseUrl = window.location.href.split('#')[0];
+        const directUrl = `${baseUrl}${encodeShortRoomFragment(state.cloudSync, null)}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(directUrl).then(() => {
+            showToast('Direct cloud link copied for your devices');
+          }).catch(() => fallbackCopy(directUrl));
+        } else {
+          fallbackCopy(directUrl);
         }
       });
 
