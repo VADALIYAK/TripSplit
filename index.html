@@ -1014,9 +1014,12 @@
       document.getElementById('kpiTotalSpend').textContent = formatMoney(totalSpend);
       document.getElementById('kpiTripsCount').textContent = `${state.selectedTripIds.length} of ${state.trips.length} trips selected`;
       document.getElementById('kpiExpenseCount').textContent = String(activeExpenses.length);
-      const avg = state.people.length > 0 ? totalSpend / state.people.length : 0;
+      const activeMembersCount = balances.filter(b => b.paid > 0 || b.share > 0).length;
+      const avg = activeMembersCount > 0 ? totalSpend / activeMembersCount : 0;
       document.getElementById('kpiAvgPerson').textContent = formatMoney(avg);
-      document.getElementById('kpiPeopleCount').textContent = `${state.people.length} members`;
+      document.getElementById('kpiPeopleCount').textContent = activeMembersCount > 0
+        ? `${activeMembersCount} active ${activeMembersCount === 1 ? 'member' : 'members'}`
+        : `${state.people.length} members`;
       document.getElementById('kpiTransfersCount').textContent = String(transfers.length);
 
       const saved = separateTransferCount - transfers.length;
@@ -1823,7 +1826,8 @@
       let y = 104;
       const cardGap = 10;
       const cardW = (contentW - cardGap * 3) / 4;
-      const avg = state.people.length > 0 ? totalSpend / state.people.length : 0;
+      const activeMembersCount = balances.filter(b => b.paid > 0 || b.share > 0).length;
+      const avg = activeMembersCount > 0 ? totalSpend / activeMembersCount : 0;
       const kpis = [
         { label: 'COMBINED TOTAL', value: pdfMoney(totalSpend) },
         { label: 'EXPENSES', value: String(activeExpenses.length) },
