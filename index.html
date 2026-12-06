@@ -65,10 +65,10 @@
           <option value="€">€ EUR</option>
           <option value="£">£ GBP</option>
         </select>
-        <span id="cloudSyncBadge" class="hidden items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+        <button id="cloudSyncBadge" type="button" class="hidden items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-200" title="Click to sync from cloud now">
           <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
           <span>Cloud Live</span>
-        </span>
+        </button>
         <button id="btnShareLink" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
           <i data-lucide="lock" class="h-4 w-4 text-amber-600"></i>
           <span>Share Link</span>
@@ -920,7 +920,14 @@
           state = remote;
           if (preservedLock) state.lockHash = preservedLock;
           if (!isSharedView) {
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                cloudSync: state.cloudSync,
+                people: [],
+                trips: [],
+                expenses: []
+              }));
+            } catch (e) {}
           }
           render();
           if (!silent) showToast('Synced from cloud');
@@ -942,14 +949,24 @@
 
     function saveState() {
       state.updatedAt = Date.now();
+      const cloudUrl = getCloudEndpoint();
       if (!isSharedView) {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (cloudUrl) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+              cloudSync: state.cloudSync,
+              people: [],
+              trips: [],
+              expenses: []
+            }));
+          } else {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          }
         } catch (e) {
           // Ignore storage errors
         }
       }
-      if (!isReadOnly() && getCloudEndpoint()) {
+      if (!isReadOnly() && cloudUrl) {
         pushToCloud();
       }
     }
@@ -2827,6 +2844,10 @@
         m.classList.add('hidden');
         m.classList.remove('flex');
       };
+      document.getElementById('cloudSyncBadge').addEventListener('click', () => {
+        pullFromCloud(false);
+      });
+
       document.getElementById('btnOpenSettings').addEventListener('click', () => {
         document.getElementById('adminPasswordInput').value = '';
         document.getElementById('cloudDbUrl').value = (state.cloudSync && state.cloudSync.dbUrl) || '';
@@ -2849,11 +2870,41 @@
         }
         errEl.classList.add('hidden');
         state.cloudSync = { dbUrl, roomId };
-        await pushToCloud();
-        saveState();
+        const endpoint = getCloudEndpoint();
+        let pulledExisting = false;
+        try {
+          const res = await fetch(endpoint);
+          if (res.ok) {
+            const remote = await res.json();
+            const hasLocalData = state.trips.length > 0 || state.expenses.length > 0;
+            if (remote && typeof remote === 'object' && (!hasLocalData || (remote.updatedAt && remote.updatedAt > (state.updatedAt || 0)))) {
+              remote.people = toArray(remote.people);
+              remote.trips = toArray(remote.trips);
+              remote.expenses = toArray(remote.expenses);
+              remote.selectedTripIds = toArray(remote.selectedTripIds);
+              if (!remote.settledTransfers || typeof remote.settledTransfers !== 'object') remote.settledTransfers = {};
+              remote.cloudSync = { dbUrl, roomId };
+              state = remote;
+              pulledExisting = true;
+            }
+          }
+        } catch (err) {
+          // Will attempt push below
+        }
+        if (!pulledExisting) {
+          await pushToCloud();
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            cloudSync: state.cloudSync,
+            people: [],
+            trips: [],
+            expenses: []
+          }));
+        } catch (err) {}
         startCloudPolling();
         render();
-        showToast('Cloud sync connected');
+        showToast(pulledExisting ? 'Connected & loaded from cloud' : 'Cloud sync connected');
       });
 
       document.getElementById('btnDisconnectCloud').addEventListener('click', () => {
