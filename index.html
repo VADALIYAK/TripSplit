@@ -11,6 +11,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -64,6 +65,10 @@
           <option value="€">€ EUR</option>
           <option value="£">£ GBP</option>
         </select>
+        <span id="cloudSyncBadge" class="hidden items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+          <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
+          <span>Cloud Live</span>
+        </span>
         <button id="btnShareLink" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
           <i data-lucide="lock" class="h-4 w-4 text-amber-600"></i>
           <span>Share Link</span>
@@ -237,6 +242,14 @@
           </div>
 
           <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="mb-1 text-base font-bold text-slate-900">Spend by Category</h3>
+            <p class="mb-4 text-xs text-slate-500">Category breakdown across selected trips</p>
+            <div class="relative h-56">
+              <canvas id="categoryChart"></canvas>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div class="mb-4 flex items-center justify-between gap-2">
               <div>
                 <h3 class="text-base font-bold text-slate-900">Per-Trip vs. Combined</h3>
@@ -333,9 +346,15 @@
           <input id="expDesc" type="text" required placeholder="e.g., Beach Shack Dinner" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
         </div>
 
-        <div>
-          <label for="expAmount" class="mb-1 block text-xs font-semibold text-slate-700">Total Amount</label>
-          <input id="expAmount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="expAmount" class="mb-1 block text-xs font-semibold text-slate-700">Total Amount</label>
+            <input id="expAmount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+          </div>
+          <div>
+            <label for="expDate" class="mb-1 block text-xs font-semibold text-slate-700">Expense Date</label>
+            <input id="expDate" type="date" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+          </div>
         </div>
 
         <!-- Payer Mode: Single vs Multi-Payer -->
@@ -467,7 +486,7 @@
 
   <!-- MODAL: Settings (Password-Protected Reset & Backup) -->
   <div id="modalSettings" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+    <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
       <div class="mb-4 flex items-center justify-between">
         <h3 class="text-lg font-bold text-slate-900">Settings &amp; Data</h3>
         <button id="btnCloseSettingsModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
@@ -487,6 +506,24 @@
             <input id="adminPasswordInput" type="password" minlength="3" placeholder="Set new reset password..." class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none" />
             <button type="submit" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">Save</button>
           </div>
+        </form>
+
+        <!-- Free Real-Time Cloud Sync (Firebase RTDB) -->
+        <form id="formCloudSync" class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5">
+          <div class="mb-1.5 flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wide text-emerald-900">Free Real-Time Cloud Sync</span>
+            <span id="cloudSyncStatusText" class="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Local Only</span>
+          </div>
+          <p class="mb-2.5 text-[11px] text-slate-600">Use a <strong>free Firebase Realtime Database</strong> (Spark plan, no card) so everyone with the link sees live updates:</p>
+          <div class="space-y-2">
+            <input id="cloudDbUrl" type="url" placeholder="https://your-app-default-rtdb.firebaseio.com" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none" />
+            <div class="flex gap-2">
+              <input id="cloudRoomId" type="text" placeholder="Room ID (e.g. goa-trip-2026)" class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none" />
+              <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Connect</button>
+              <button id="btnDisconnectCloud" type="button" class="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Off</button>
+            </div>
+          </div>
+          <p id="cloudSyncError" class="mt-1.5 hidden text-[11px] font-medium text-rose-600"></p>
         </form>
 
         <!-- Backup & Restore -->
@@ -550,7 +587,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'tripsplit_state_v1';
+    const STORAGE_KEY = 'tripsplit_state_v2';
 
     const DEFAULT_STATE = {
       currency: '₹',
@@ -575,6 +612,7 @@
           id: 'e_1',
           tripId: 'trip_1',
           description: 'Beach Villa Stay (2 Nights)',
+          date: '2026-10-12',
           amount: 12000,
           payers: { p_1: 12000 },
           category: 'Stay',
@@ -585,6 +623,7 @@
           id: 'e_2',
           tripId: 'trip_1',
           description: 'Seafood Dinner & Drinks',
+          date: '2026-10-13',
           amount: 4800,
           payers: { p_2: 4800 },
           category: 'Food',
@@ -595,6 +634,7 @@
           id: 'e_3',
           tripId: 'trip_1',
           description: 'Scooter Rentals & Fuel',
+          date: '2026-10-14',
           amount: 2400,
           payers: { p_3: 2400 },
           category: 'Travel',
@@ -605,6 +645,7 @@
           id: 'e_4',
           tripId: 'trip_2',
           description: 'Highway Fuel & Tolls',
+          date: '2026-11-08',
           amount: 5200,
           payers: { p_2: 5200 },
           category: 'Travel',
@@ -615,6 +656,7 @@
           id: 'e_5',
           tripId: 'trip_2',
           description: 'Lakefront Heritage Hotel',
+          date: '2026-11-09',
           amount: 9600,
           payers: { p_4: 6000, p_1: 3600 },
           category: 'Stay',
@@ -625,6 +667,7 @@
           id: 'e_6',
           tripId: 'trip_2',
           description: 'City Palace Tickets & Boat Ride',
+          date: '2026-11-10',
           amount: 3200,
           payers: { p_3: 3200 },
           category: 'Activity',
@@ -639,8 +682,10 @@
 
     let isSharedView = false;
     let isUnlocked = true;
+    let cloudPollTimer = null;
     let state = loadState();
     let balanceChartInstance = null;
+    let categoryChartInstance = null;
     let currentSplitMode = 'equal';
     let currentPayerMode = 'single';
     let pendingConfirmCallback = null;
@@ -662,21 +707,31 @@
       return 'fnv_' + (h >>> 0).toString(16);
     }
 
-    function encodeStateToBase64(obj) {
+    function encodeShareFragment(obj) {
       const json = JSON.stringify(obj);
-      return btoa(unescape(encodeURIComponent(json)));
+      if (window.LZString && typeof window.LZString.compressToEncodedURIComponent === 'function') {
+        return '#z=' + window.LZString.compressToEncodedURIComponent(json);
+      }
+      return '#data=' + btoa(unescape(encodeURIComponent(json)));
     }
 
-    function decodeStateFromBase64(b64) {
-      const json = decodeURIComponent(escape(atob(b64)));
-      return JSON.parse(json);
+    function decodeShareHash(hash) {
+      if (hash.startsWith('#z=') && window.LZString && typeof window.LZString.decompressFromEncodedURIComponent === 'function') {
+        const json = window.LZString.decompressFromEncodedURIComponent(hash.slice(3));
+        if (json) return JSON.parse(json);
+      }
+      if (hash.startsWith('#data=')) {
+        const json = decodeURIComponent(escape(atob(hash.slice(6))));
+        return JSON.parse(json);
+      }
+      return null;
     }
 
     function loadState() {
       try {
         const hash = window.location.hash || '';
-        if (hash.startsWith('#data=')) {
-          const parsed = decodeStateFromBase64(hash.slice(6));
+        if (hash.startsWith('#z=') || hash.startsWith('#data=')) {
+          const parsed = decodeShareHash(hash);
           if (parsed && Array.isArray(parsed.people) && Array.isArray(parsed.trips) && Array.isArray(parsed.expenses)) {
             if (!parsed.settledTransfers || typeof parsed.settledTransfers !== 'object') parsed.settledTransfers = {};
             if (typeof parsed.showPerTripTransfers !== 'boolean') parsed.showPerTripTransfers = false;
@@ -701,15 +756,87 @@
       } catch (e) {
         // Fallback to default state
       }
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      return {
+        currency: '₹',
+        activeTab: 'trips',
+        selectedTripIds: [],
+        settledTransfers: {},
+        showPerTripTransfers: false,
+        expenseFilterTrip: 'ALL',
+        expenseSearch: '',
+        people: [],
+        trips: [],
+        expenses: []
+      };
+    }
+
+    function getCloudEndpoint() {
+      if (!state.cloudSync || !state.cloudSync.dbUrl || !state.cloudSync.roomId) return null;
+      const base = state.cloudSync.dbUrl.replace(/\/+$/, '');
+      if (!base.startsWith('https://')) return null;
+      const room = encodeURIComponent(state.cloudSync.roomId.trim());
+      return `${base}/tripsplit/${room}.json`;
+    }
+
+    async function pushToCloud() {
+      const url = getCloudEndpoint();
+      if (!url) return;
+      try {
+        state.updatedAt = Date.now();
+        await fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state)
+        });
+      } catch (e) {
+        // Ignore transient network errors
+      }
+    }
+
+    async function pullFromCloud(silent = true) {
+      const url = getCloudEndpoint();
+      if (!url) return false;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const remote = await res.json();
+        if (remote && Array.isArray(remote.people) && Array.isArray(remote.trips) && Array.isArray(remote.expenses)) {
+          if (!state.updatedAt || (remote.updatedAt && remote.updatedAt > state.updatedAt)) {
+            state = remote;
+            if (!state.settledTransfers) state.settledTransfers = {};
+            if (!isSharedView) {
+              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            }
+            render();
+            if (!silent) showToast('Synced from cloud');
+          }
+          return true;
+        }
+      } catch (e) {
+        if (!silent) showToast('Cloud sync failed — check URL & Firebase rules');
+      }
+      return false;
+    }
+
+    function startCloudPolling() {
+      if (cloudPollTimer) clearInterval(cloudPollTimer);
+      if (getCloudEndpoint()) {
+        pullFromCloud(true);
+        cloudPollTimer = setInterval(() => pullFromCloud(true), 6000);
+      }
     }
 
     function saveState() {
-      if (isSharedView) return;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        // Ignore storage errors
+      state.updatedAt = Date.now();
+      if (!isSharedView) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+      if (!isReadOnly() && getCloudEndpoint()) {
+        pushToCloud();
       }
     }
 
@@ -920,6 +1047,11 @@
         banner.classList.remove('flex');
       }
 
+      const settingsBtn = document.getElementById('btnOpenSettings');
+      if (settingsBtn) {
+        settingsBtn.classList.toggle('hidden', isSharedView);
+      }
+
       const sharedEditBanner = document.getElementById('sharedEditBanner');
       if (isSharedView && !locked) {
         sharedEditBanner.classList.remove('hidden');
@@ -961,8 +1093,27 @@
       renderTripChips();
       renderSettlementList(transfers);
       renderBalancesTable(balances);
+      const cloudBadge = document.getElementById('cloudSyncBadge');
+      const cloudStatusText = document.getElementById('cloudSyncStatusText');
+      const btnDisconnect = document.getElementById('btnDisconnectCloud');
+      const hasCloud = Boolean(getCloudEndpoint());
+      if (cloudBadge) {
+        cloudBadge.classList.toggle('hidden', !hasCloud);
+        cloudBadge.classList.toggle('inline-flex', hasCloud);
+      }
+      if (cloudStatusText) {
+        cloudStatusText.textContent = hasCloud ? 'Connected · Live' : 'Local Only';
+        cloudStatusText.className = hasCloud
+          ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800'
+          : 'rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700';
+      }
+      if (btnDisconnect) {
+        btnDisconnect.classList.toggle('hidden', !hasCloud);
+      }
+
       renderTripBreakdown(totalSpend, perTripResults);
       renderChart(balances);
+      renderCategoryChart(activeExpenses);
       renderExpensesView(activeExpenses);
       renderManageTripsAndPeople();
       syncActiveTab();
@@ -1217,6 +1368,49 @@
       });
     }
 
+    function renderCategoryChart(activeExpenses) {
+      const ctx = document.getElementById('categoryChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+
+      const catTotals = {};
+      activeExpenses.forEach(exp => {
+        const cat = exp.category || 'Other';
+        catTotals[cat] = (catTotals[cat] || 0) + (Number(exp.amount) || 0);
+      });
+
+      const labels = Object.keys(catTotals);
+      const data = labels.map(k => catTotals[k]);
+      const palette = ['#059669', '#2563eb', '#d97706', '#7c3aed', '#64748b'];
+
+      if (categoryChartInstance) {
+        categoryChartInstance.destroy();
+      }
+
+      categoryChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: labels.length ? labels : ['No Expenses'],
+          datasets: [{
+            data: data.length ? data : [1],
+            backgroundColor: data.length ? palette.slice(0, labels.length) : ['#e2e8f0'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: { boxWidth: 12, font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
     function renderExpensesView(activeExpenses) {
       const select = document.getElementById('filterExpenseTrip');
       const currentVal = state.expenseFilterTrip;
@@ -1271,7 +1465,7 @@
                   <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">${escapeHtml(exp.category || 'Other')}</span>
                 </div>
                 <p class="mt-0.5 text-xs text-slate-500">
-                  Paid by <span class="font-semibold text-slate-700">${payerText}</span> · Split among ${splitCount} ${splitCount === 1 ? 'person' : 'people'} (${modeLabels[exp.splitMode] || 'Equal'})
+                  ${exp.date ? `<span class="font-medium text-slate-600">${escapeHtml(exp.date)}</span> · ` : ''}Paid by <span class="font-semibold text-slate-700">${payerText}</span> · Split among ${splitCount} ${splitCount === 1 ? 'person' : 'people'} (${modeLabels[exp.splitMode] || 'Equal'})
                 </p>
               </div>
             </div>
@@ -1377,6 +1571,7 @@
       document.getElementById('expId').value = exp ? exp.id : '';
       document.getElementById('expDesc').value = exp ? exp.description : '';
       document.getElementById('expAmount').value = exp ? exp.amount : '';
+      document.getElementById('expDate').value = exp && exp.date ? exp.date : new Date().toISOString().slice(0, 10);
       document.getElementById('expCategory').value = exp ? (exp.category || 'Food') : 'Food';
       tripSelect.value = exp ? exp.tripId : (state.selectedTripIds[0] || state.trips[0].id);
 
@@ -1590,95 +1785,209 @@
       }
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const margin = 40;
+      const contentW = pageW - margin * 2;
       const { activeExpenses, totalSpend, balances, transfers } = computeCombinedSettlement();
       const tripNames = state.trips
         .filter(t => state.selectedTripIds.includes(t.id))
         .map(t => t.name)
         .join(', ');
 
-      // jsPDF default font doesn't include ₹ glyph cleanly; use currency code fallback if ₹
       const pdfMoney = n => {
         const prefix = state.currency === '₹' ? 'INR ' : state.currency;
         return prefix + (Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
       };
 
-      let y = 48;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(18);
-      doc.text('TripSplit - Combined Settlement Report', 40, y);
+      const checkPage = needed => {
+        if (y + needed > pageH - 45) {
+          doc.addPage();
+          y = 44;
+        }
+      };
 
-      y += 22;
+      // Top Emerald Header Banner
+      doc.setFillColor(5, 150, 105);
+      doc.rect(0, 0, pageW, 84, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(20);
+      doc.text('TripSplit Settlement Report', margin, 36);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
-      doc.setTextColor(90);
-      doc.text(`Trips: ${tripNames || 'None'}`, 40, y);
-      y += 15;
-      doc.text(`Combined Total: ${pdfMoney(totalSpend)}   |   Expenses: ${activeExpenses.length}   |   Members: ${state.people.length}`, 40, y);
+      doc.text(`Trips: ${tripNames || 'None'}`, margin, 56);
+      doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageW - margin, 56, { align: 'right' });
 
-      y += 26;
-      doc.setTextColor(15);
+      // 4 KPI Summary Cards
+      let y = 104;
+      const cardGap = 10;
+      const cardW = (contentW - cardGap * 3) / 4;
+      const avg = state.people.length > 0 ? totalSpend / state.people.length : 0;
+      const kpis = [
+        { label: 'COMBINED TOTAL', value: pdfMoney(totalSpend) },
+        { label: 'EXPENSES', value: String(activeExpenses.length) },
+        { label: 'AVG / PERSON', value: pdfMoney(avg) },
+        { label: 'TRANSFERS', value: String(transfers.length) }
+      ];
+      kpis.forEach((k, idx) => {
+        const x = margin + idx * (cardW + cardGap);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(x, y, cardW, 48, 6, 6, 'FD');
+        doc.setTextColor(100, 116, 139);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.text(k.label, x + 10, y + 17);
+        doc.setTextColor(15, 23, 42);
+        doc.setFontSize(12);
+        doc.text(k.value, x + 10, y + 36);
+      });
+
+      // Section 1: Who Has to Pay Whom
+      y += 72;
+      doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(13);
-      doc.text('Who Has to Pay Whom', 40, y);
-      y += 18;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
+      doc.text('Who Has to Pay Whom', margin, y);
+      y += 12;
 
       if (transfers.length === 0) {
-        doc.text('Everyone is settled up! No transfers needed.', 40, y);
-        y += 18;
+        doc.setFillColor(236, 253, 245);
+        doc.roundedRect(margin, y, contentW, 28, 5, 5, 'F');
+        doc.setTextColor(6, 95, 70);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text('Everyone is settled up! No transfers needed.', margin + 12, y + 18);
+        y += 40;
       } else {
         transfers.forEach(t => {
+          checkPage(34);
           const key = `${t.fromId}->${t.toId}:${t.amount}`;
-          const status = state.settledTransfers && state.settledTransfers[key] ? ' [PAID]' : '';
-          doc.text(`• ${t.fromName} has to pay ${t.toName}: ${pdfMoney(t.amount)}${status}`, 46, y);
-          y += 16;
+          const isPaid = Boolean(state.settledTransfers && state.settledTransfers[key]);
+          doc.setFillColor(isPaid ? 240 : 248, isPaid ? 253 : 250, isPaid ? 244 : 252);
+          doc.setDrawColor(226, 232, 240);
+          doc.roundedRect(margin, y, contentW, 28, 5, 5, 'FD');
+          doc.setTextColor(15, 23, 42);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10);
+          doc.text(`${t.fromName}  ->  ${t.toName}`, margin + 12, y + 18);
+          doc.setTextColor(isPaid ? 5 : 15, isPaid ? 150 : 23, isPaid ? 105 : 42);
+          doc.text(`${pdfMoney(t.amount)}${isPaid ? '  [PAID]' : ''}`, pageW - margin - 12, y + 18, { align: 'right' });
+          y += 34;
         });
       }
 
+      // Section 2: Net Balances Table
       y += 14;
+      checkPage(60);
+      doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(13);
-      doc.text('Net Balances by Person', 40, y);
-      y += 18;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
+      doc.text('Net Balances by Person', margin, y);
+      y += 10;
 
-      balances.forEach(b => {
-        const status = b.net > 0.01 ? `Gets back ${pdfMoney(b.net)}` : b.net < -0.01 ? `Has to pay ${pdfMoney(-b.net)}` : 'Settled';
-        doc.text(`• ${b.name} — Paid: ${pdfMoney(b.paid)} | Share: ${pdfMoney(b.share)} | ${status}`, 46, y);
-        y += 15;
+      doc.setFillColor(15, 23, 42);
+      doc.rect(margin, y, contentW, 22, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(8.5);
+      doc.text('MEMBER', margin + 10, y + 14);
+      doc.text('PAID', margin + 190, y + 14, { align: 'right' });
+      doc.text('FAIR SHARE', margin + 290, y + 14, { align: 'right' });
+      doc.text('STATUS', pageW - margin - 10, y + 14, { align: 'right' });
+      y += 22;
+
+      balances.forEach((b, idx) => {
+        checkPage(22);
+        if (idx % 2 === 1) {
+          doc.setFillColor(248, 250, 252);
+          doc.rect(margin, y, contentW, 20, 'F');
+        }
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text(b.name, margin + 10, y + 14);
+        doc.text(pdfMoney(b.paid), margin + 190, y + 14, { align: 'right' });
+        doc.text(pdfMoney(b.share), margin + 290, y + 14, { align: 'right' });
+
+        if (b.net > 0.01) {
+          doc.setTextColor(5, 150, 105);
+          doc.setFont('helvetica', 'bold');
+          doc.text(`Gets back ${pdfMoney(b.net)}`, pageW - margin - 10, y + 14, { align: 'right' });
+        } else if (b.net < -0.01) {
+          doc.setTextColor(225, 29, 72);
+          doc.setFont('helvetica', 'bold');
+          doc.text(`Has to pay ${pdfMoney(-b.net)}`, pageW - margin - 10, y + 14, { align: 'right' });
+        } else {
+          doc.setTextColor(100, 116, 139);
+          doc.text('Settled', pageW - margin - 10, y + 14, { align: 'right' });
+        }
+        y += 20;
       });
 
-      y += 14;
+      // Section 3: Expenses Table
+      y += 20;
+      checkPage(60);
+      doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(13);
-      doc.text('Expenses Included', 40, y);
-      y += 18;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
+      doc.text('Expenses Included', margin, y);
+      y += 10;
 
-      activeExpenses.forEach(exp => {
-        if (y > 760) {
-          doc.addPage();
-          y = 48;
+      doc.setFillColor(15, 23, 42);
+      doc.rect(margin, y, contentW, 22, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(8.5);
+      doc.text('DATE', margin + 8, y + 14);
+      doc.text('TRIP', margin + 72, y + 14);
+      doc.text('DESCRIPTION', margin + 165, y + 14);
+      doc.text('PAID BY', margin + 350, y + 14);
+      doc.text('AMOUNT', pageW - margin - 8, y + 14, { align: 'right' });
+      y += 22;
+
+      activeExpenses.forEach((exp, idx) => {
+        checkPage(22);
+        if (idx % 2 === 1) {
+          doc.setFillColor(248, 250, 252);
+          doc.rect(margin, y, contentW, 20, 'F');
         }
         const trip = getTrip(exp.tripId);
         const payers = Object.entries(getExpensePayers(exp))
           .filter(([, a]) => Number(a) > 0)
-          .map(([pid, a]) => `${getPersonName(pid)} (${pdfMoney(a)})`)
-          .join(', ');
-        doc.text(`• [${trip ? trip.name : 'Trip'}] ${exp.description} — ${pdfMoney(exp.amount)} (Paid by: ${payers})`, 46, y);
-        y += 14;
+          .map(([pid]) => getPersonName(pid))
+          .join('+');
+
+        doc.setTextColor(71, 85, 105);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.text((exp.date || '-').slice(0, 10), margin + 8, y + 14);
+        doc.text((trip ? trip.name : 'Trip').slice(0, 15), margin + 72, y + 14);
+        doc.setTextColor(15, 23, 42);
+        doc.text((exp.description || '').slice(0, 32), margin + 165, y + 14);
+        doc.setTextColor(71, 85, 105);
+        doc.text(payers.slice(0, 18), margin + 350, y + 14);
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
+        doc.text(pdfMoney(exp.amount), pageW - margin - 8, y + 14, { align: 'right' });
+        y += 20;
       });
 
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let p = 1; p <= pageCount; p++) {
+        doc.setPage(p);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(148, 163, 184);
+        doc.text(`TripSplit · Page ${p} of ${pageCount}`, pageW / 2, pageH - 20, { align: 'center' });
+      }
+
       doc.save('tripsplit-combined-settlement.pdf');
-      showToast('PDF downloaded');
+      showToast('Styled PDF downloaded');
     }
 
     function exportCsv() {
       const { activeExpenses } = computeCombinedSettlement();
-      const rows = [['Trip', 'Description', 'Category', 'Amount', 'Split Mode', 'Paid By']];
+      const rows = [['Date', 'Trip', 'Description', 'Category', 'Amount', 'Split Mode', 'Paid By']];
       activeExpenses.forEach(exp => {
         const trip = getTrip(exp.tripId);
         const payers = Object.entries(getExpensePayers(exp))
@@ -1686,6 +1995,7 @@
           .map(([pid, a]) => `${getPersonName(pid)}:${a}`)
           .join('; ');
         rows.push([
+          exp.date || '',
           trip ? trip.name : '',
           exp.description,
           exp.category || 'Other',
@@ -1722,6 +2032,7 @@
     // Event Listeners
     document.addEventListener('DOMContentLoaded', () => {
       render();
+      startCloudPolling();
 
       document.getElementById('currencySelect').addEventListener('change', e => {
         state.currency = e.target.value;
@@ -1795,6 +2106,7 @@
         const id = document.getElementById('expId').value;
         const tripId = document.getElementById('expTrip').value;
         const category = document.getElementById('expCategory').value;
+        const expDate = document.getElementById('expDate').value;
         const description = document.getElementById('expDesc').value.trim();
         const amount = Math.round(parseFloat(document.getElementById('expAmount').value) * 100) / 100;
         const valMsg = document.getElementById('expSplitValidation');
@@ -1916,6 +2228,7 @@
           id: id || ('e_' + Date.now()),
           tripId,
           category,
+          date: expDate,
           description,
           amount,
           payers,
@@ -2067,7 +2380,7 @@
         const hashHex = await hashPassword(pw);
         const payload = { ...state, lockHash: hashHex };
         const baseUrl = window.location.href.split('#')[0];
-        const shareUrl = `${baseUrl}#data=${encodeStateToBase64(payload)}`;
+        const shareUrl = `${baseUrl}${encodeShareFragment(payload)}`;
         const urlInput = document.getElementById('shareGeneratedUrl');
         urlInput.value = shareUrl;
         document.getElementById('shareLinkResultBox').classList.remove('hidden');
@@ -2159,7 +2472,7 @@
       // Shared Link Sync Actions
       document.getElementById('btnCopyUpdatedLink').addEventListener('click', () => {
         const baseUrl = window.location.href.split('#')[0];
-        const shareUrl = `${baseUrl}#data=${encodeStateToBase64(state)}`;
+        const shareUrl = `${baseUrl}${encodeShareFragment(state)}`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(shareUrl).then(() => {
             showToast('Updated link copied — send it back to sync');
@@ -2195,9 +2508,39 @@
       };
       document.getElementById('btnOpenSettings').addEventListener('click', () => {
         document.getElementById('adminPasswordInput').value = '';
+        document.getElementById('cloudDbUrl').value = (state.cloudSync && state.cloudSync.dbUrl) || '';
+        document.getElementById('cloudRoomId').value = (state.cloudSync && state.cloudSync.roomId) || '';
+        document.getElementById('cloudSyncError').classList.add('hidden');
         const m = document.getElementById('modalSettings');
         m.classList.remove('hidden');
         m.classList.add('flex');
+      });
+
+      document.getElementById('formCloudSync').addEventListener('submit', async e => {
+        e.preventDefault();
+        const dbUrl = document.getElementById('cloudDbUrl').value.trim().replace(/\/+$/, '');
+        const roomId = document.getElementById('cloudRoomId').value.trim();
+        const errEl = document.getElementById('cloudSyncError');
+        if (!dbUrl.startsWith('https://') || !roomId) {
+          errEl.textContent = 'Enter a valid https:// Firebase URL and Room ID.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        errEl.classList.add('hidden');
+        state.cloudSync = { dbUrl, roomId };
+        await pushToCloud();
+        saveState();
+        startCloudPolling();
+        render();
+        showToast('Cloud sync connected');
+      });
+
+      document.getElementById('btnDisconnectCloud').addEventListener('click', () => {
+        delete state.cloudSync;
+        if (cloudPollTimer) clearInterval(cloudPollTimer);
+        saveState();
+        render();
+        showToast('Cloud sync disconnected');
       });
       document.getElementById('btnCloseSettingsModal').addEventListener('click', closeSettingsModal);
 
