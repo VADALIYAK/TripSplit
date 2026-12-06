@@ -764,9 +764,43 @@
       return null;
     }
 
+    function encodeShortRoomFragment(cloudSync, lockHash) {
+      const m = (cloudSync.dbUrl || '').match(/^https:\/\/([a-zA-Z0-9-]+)-default-rtdb\.firebaseio\.com\/?$/);
+      const dbPart = m ? m[1] : encodeURIComponent(cloudSync.dbUrl);
+      const roomPart = encodeURIComponent(cloudSync.roomId);
+      const lockPart = lockHash ? lockHash.slice(0, 10) : '';
+      return `#r=${dbPart}~${roomPart}${lockPart ? '~' + lockPart : ''}`;
+    }
+
     function loadState() {
       try {
         const hash = window.location.hash || '';
+        if (hash.startsWith('#r=')) {
+          const parts = hash.slice(3).split('~');
+          if (parts.length >= 2) {
+            const rawDb = decodeURIComponent(parts[0]);
+            const dbUrl = rawDb.startsWith('https://') ? rawDb : `https://${rawDb}-default-rtdb.firebaseio.com`;
+            const roomId = decodeURIComponent(parts[1]);
+            const lockPrefix = parts[2] || null;
+            isSharedView = true;
+            isUnlocked = !lockPrefix;
+            return {
+              currency: '₹',
+              activeTab: 'settlement',
+              selectedTripIds: [],
+              settledTransfers: {},
+              showPerTripTransfers: false,
+              expenseFilterTrip: 'ALL',
+              expenseSearch: '',
+              cloudSync: { dbUrl, roomId },
+              lockHash: lockPrefix,
+              updatedAt: 0,
+              people: [],
+              trips: [],
+              expenses: []
+            };
+          }
+        }
         if (hash.startsWith('#c=')) {
           const meta = decodeShareHash(hash);
           if (meta && meta.cloudSync && meta.cloudSync.dbUrl && meta.cloudSync.roomId) {
@@ -2626,7 +2660,7 @@
           state.lockHash = hashHex;
           await pushToCloud();
           saveState();
-          shareUrl = `${baseUrl}${encodeShareFragment({ cloudSync: state.cloudSync, lockHash: hashHex }, '#c=')}`;
+          shareUrl = `${baseUrl}${encodeShortRoomFragment(state.cloudSync, hashHex)}`;
         } else {
           const payload = { ...state, lockHash: hashHex };
           shareUrl = `${baseUrl}${encodeShareFragment(payload, '#z=')}`;
@@ -2657,7 +2691,8 @@
         e.preventDefault();
         const pw = document.getElementById('unlockPasswordInput').value;
         const enteredHash = await hashPassword(pw);
-        if (enteredHash === state.lockHash) {
+        const matchesLock = state.lockHash && (enteredHash === state.lockHash || (state.lockHash.length <= 12 && enteredHash.startsWith(state.lockHash)));
+        if (matchesLock) {
           isUnlocked = true;
           closeUnlockModal();
           render();
@@ -2738,7 +2773,7 @@
       document.getElementById('btnCopyUpdatedLink').addEventListener('click', () => {
         const baseUrl = window.location.href.split('#')[0];
         const shareUrl = getCloudEndpoint()
-          ? `${baseUrl}${encodeShareFragment({ cloudSync: state.cloudSync, lockHash: state.lockHash }, '#c=')}`
+          ? `${baseUrl}${encodeShortRoomFragment(state.cloudSync, state.lockHash)}`
           : `${baseUrl}${encodeShareFragment(state, '#z=')}`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(shareUrl).then(() => {
