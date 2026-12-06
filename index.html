@@ -1642,7 +1642,7 @@
 
       if (mode === 'equal') {
         container.innerHTML = state.people.map(p => {
-          const isChecked = existingSplits ? (Number(existingSplits[p.id]) > 0) : true;
+          const isChecked = existingSplits ? (Number(existingSplits[p.id]) > 0) : false;
           return `
             <label class="flex cursor-pointer items-center justify-between rounded-lg bg-white px-3 py-2 text-sm shadow-sm">
               <span class="flex items-center gap-2">
