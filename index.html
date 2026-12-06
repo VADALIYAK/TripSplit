@@ -734,15 +734,25 @@
       return 'fnv_' + (h >>> 0).toString(16);
     }
 
-    function encodeShareFragment(obj) {
+    function encodeShareFragment(obj, prefix = '#z=') {
       const json = JSON.stringify(obj);
       if (window.LZString && typeof window.LZString.compressToEncodedURIComponent === 'function') {
-        return '#z=' + window.LZString.compressToEncodedURIComponent(json);
+        return prefix + window.LZString.compressToEncodedURIComponent(json);
       }
-      return '#data=' + btoa(unescape(encodeURIComponent(json)));
+      const fallbackPrefix = prefix === '#c=' ? '#c=' : '#data=';
+      return fallbackPrefix + btoa(unescape(encodeURIComponent(json)));
     }
 
     function decodeShareHash(hash) {
+      if (hash.startsWith('#c=')) {
+        const raw = hash.slice(3);
+        if (window.LZString && typeof window.LZString.decompressFromEncodedURIComponent === 'function') {
+          const lz = window.LZString.decompressFromEncodedURIComponent(raw);
+          if (lz) return JSON.parse(lz);
+        }
+        const json = decodeURIComponent(escape(atob(raw)));
+        return JSON.parse(json);
+      }
       if (hash.startsWith('#z=') && window.LZString && typeof window.LZString.decompressFromEncodedURIComponent === 'function') {
         const json = window.LZString.decompressFromEncodedURIComponent(hash.slice(3));
         if (json) return JSON.parse(json);
@@ -757,6 +767,28 @@
     function loadState() {
       try {
         const hash = window.location.hash || '';
+        if (hash.startsWith('#c=')) {
+          const meta = decodeShareHash(hash);
+          if (meta && meta.cloudSync && meta.cloudSync.dbUrl && meta.cloudSync.roomId) {
+            isSharedView = true;
+            isUnlocked = !meta.lockHash;
+            return {
+              currency: '₹',
+              activeTab: 'settlement',
+              selectedTripIds: [],
+              settledTransfers: {},
+              showPerTripTransfers: false,
+              expenseFilterTrip: 'ALL',
+              expenseSearch: '',
+              cloudSync: meta.cloudSync,
+              lockHash: meta.lockHash || null,
+              updatedAt: 0,
+              people: [],
+              trips: [],
+              expenses: []
+            };
+          }
+        }
         if (hash.startsWith('#z=') || hash.startsWith('#data=')) {
           const parsed = decodeShareHash(hash);
           if (parsed && Array.isArray(parsed.people) && Array.isArray(parsed.trips) && Array.isArray(parsed.expenses)) {
@@ -829,7 +861,9 @@
         const remote = await res.json();
         if (remote && Array.isArray(remote.people) && Array.isArray(remote.trips) && Array.isArray(remote.expenses)) {
           if (!state.updatedAt || (remote.updatedAt && remote.updatedAt > state.updatedAt)) {
+            const preservedLock = isSharedView ? (state.lockHash || remote.lockHash || null) : remote.lockHash;
             state = remote;
+            if (preservedLock) state.lockHash = preservedLock;
             if (!state.settledTransfers) state.settledTransfers = {};
             if (!isSharedView) {
               try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -2586,9 +2620,17 @@
         const pw = document.getElementById('sharePasswordInput').value;
         if (!pw || pw.length < 3) return;
         const hashHex = await hashPassword(pw);
-        const payload = { ...state, lockHash: hashHex };
         const baseUrl = window.location.href.split('#')[0];
-        const shareUrl = `${baseUrl}${encodeShareFragment(payload)}`;
+        let shareUrl = '';
+        if (getCloudEndpoint()) {
+          state.lockHash = hashHex;
+          await pushToCloud();
+          saveState();
+          shareUrl = `${baseUrl}${encodeShareFragment({ cloudSync: state.cloudSync, lockHash: hashHex }, '#c=')}`;
+        } else {
+          const payload = { ...state, lockHash: hashHex };
+          shareUrl = `${baseUrl}${encodeShareFragment(payload, '#z=')}`;
+        }
         const urlInput = document.getElementById('shareGeneratedUrl');
         urlInput.value = shareUrl;
         document.getElementById('shareLinkResultBox').classList.remove('hidden');
@@ -2695,7 +2737,9 @@
       // Shared Link Sync Actions
       document.getElementById('btnCopyUpdatedLink').addEventListener('click', () => {
         const baseUrl = window.location.href.split('#')[0];
-        const shareUrl = `${baseUrl}${encodeShareFragment(state)}`;
+        const shareUrl = getCloudEndpoint()
+          ? `${baseUrl}${encodeShareFragment({ cloudSync: state.cloudSync, lockHash: state.lockHash }, '#c=')}`
+          : `${baseUrl}${encodeShareFragment(state, '#z=')}`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(shareUrl).then(() => {
             showToast('Updated link copied — send it back to sync');
