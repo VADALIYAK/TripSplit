@@ -41,6 +41,66 @@
       background: #cbd5e1;
       border-radius: 9999px;
     }
+    /* Dark Mode Theme Overrides */
+    html.dark body {
+      background-color: #0b1120;
+      color: #f1f5f9;
+    }
+    html.dark header,
+    html.dark .bg-white,
+    html.dark .bg-white\/95 {
+      background-color: #111827 !important;
+      color: #f1f5f9;
+    }
+    html.dark .bg-slate-50,
+    html.dark .bg-slate-50\/70,
+    html.dark .bg-slate-50\/60,
+    html.dark .bg-slate-100 {
+      background-color: #1e293b !important;
+    }
+    html.dark .border-slate-200,
+    html.dark .border-slate-200\/80,
+    html.dark .border-slate-200\/70,
+    html.dark .border-slate-100 {
+      border-color: #334155 !important;
+    }
+    html.dark .text-slate-900,
+    html.dark .text-slate-800 {
+      color: #f1f5f9 !important;
+    }
+    html.dark .text-slate-700,
+    html.dark .text-slate-600 {
+      color: #cbd5e1 !important;
+    }
+    html.dark .text-slate-500,
+    html.dark .text-slate-400 {
+      color: #94a3b8 !important;
+    }
+    html.dark input,
+    html.dark select {
+      background-color: #0f172a !important;
+      color: #f1f5f9 !important;
+      border-color: #334155 !important;
+    }
+    html.dark .tab-active {
+      background-color: var(--accent-primary, #059669);
+      color: #ffffff;
+    }
+    html.dark .tab-inactive {
+      background-color: #111827;
+      color: #94a3b8;
+    }
+    html.dark .tab-inactive:hover {
+      background-color: #1e293b;
+      color: #f1f5f9;
+    }
+    /* Accent Theme Overrides */
+    html[data-accent="indigo"] .bg-emerald-600 { background-color: #4f46e5 !important; }
+    html[data-accent="indigo"] .hover\:bg-emerald-700:hover { background-color: #4338ca !important; }
+    html[data-accent="rose"] .bg-emerald-600 { background-color: #e11d48 !important; }
+    html[data-accent="rose"] .hover\:bg-emerald-700:hover { background-color: #be123c !important; }
+    html[data-accent="amber"] .bg-emerald-600 { background-color: #d97706 !important; }
+    html[data-accent="amber"] .hover\:bg-emerald-700:hover { background-color: #b45309 !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -58,16 +118,16 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <label for="currencySelect" class="sr-only">Currency</label>
-        <select id="currencySelect" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm font-medium text-slate-700 focus:border-emerald-500 focus:outline-none">
-          <option value="₹">₹ INR</option>
-          <option value="$">$ USD</option>
-          <option value="€">€ EUR</option>
-          <option value="£">£ GBP</option>
+        <label for="myViewSelect" class="sr-only">Personal My View Filter</label>
+        <select id="myViewSelect" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 focus:border-emerald-500 focus:outline-none" title="Filter to see only your expenses and settlements">
+          <option value="ALL">View: All Members</option>
         </select>
         <button id="cloudSyncBadge" type="button" class="hidden items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-200" title="Click to sync from cloud now">
           <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
           <span>Cloud Live</span>
+        </button>
+        <button id="btnToggleTheme" type="button" class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 shadow-sm transition hover:bg-slate-50" title="Toggle Dark Mode">
+          <i id="themeIcon" data-lucide="moon" class="h-4 w-4"></i>
         </button>
         <button id="btnShareLink" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
           <i data-lucide="lock" class="h-4 w-4 text-amber-600"></i>
@@ -116,6 +176,12 @@
         </button>
       </div>
     </div>
+    <!-- Personal My View Summary Banner -->
+    <div id="myViewBanner" class="mb-5 hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 shadow-sm">
+      <div id="myViewSummaryText" class="flex flex-wrap items-center gap-2 text-xs sm:text-sm"></div>
+      <button id="btnClearMyView" type="button" class="rounded-lg border border-emerald-300 bg-white px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Show All Members</button>
+    </div>
+
     <!-- Summary KPI Strip -->
     <section class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
       <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -163,6 +229,7 @@
       <nav class="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Views">
         <button type="button" data-tab="settlement" class="tab-btn tab-active rounded-lg px-3.5 py-1.5 text-sm font-medium transition">Combined Result</button>
         <button type="button" data-tab="expenses" class="tab-btn tab-inactive rounded-lg px-3.5 py-1.5 text-sm font-medium transition">Expenses</button>
+        <button type="button" data-tab="reports" class="tab-btn tab-inactive rounded-lg px-3.5 py-1.5 text-sm font-medium transition">Reports</button>
         <button type="button" data-tab="trips" class="tab-btn tab-inactive rounded-lg px-3.5 py-1.5 text-sm font-medium transition">Trips &amp; People</button>
       </nav>
 
@@ -202,6 +269,7 @@
                 <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
                   <button type="button" data-settlement-view="transfers" class="settlement-view-btn rounded-md bg-white px-2.5 py-1 font-semibold text-slate-900 shadow-sm">By Transfer</button>
                   <button type="button" data-settlement-view="person" class="settlement-view-btn rounded-md px-2.5 py-1 font-medium text-slate-600">By Person</button>
+                  <button type="button" data-settlement-view="report" class="settlement-view-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Full Report</button>
                 </div>
                 <span id="badgeSettledProgress" class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">0/0 paid</span>
                 <span id="badgeSelectedTrips" class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">All Trips</span>
@@ -330,6 +398,35 @@
         </form>
         <div id="managePeopleList" class="space-y-2"></div>
       </div>
+    </section>
+
+    <!-- TAB 4: REPORTS -->
+    <section id="view-reports" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-report-type="settlement" class="report-type-btn rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">Settlement Audit</button>
+          <button type="button" data-report-type="members" class="report-type-btn rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Member Statement</button>
+          <button type="button" data-report-type="trips" class="report-type-btn rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Trip Comparison</button>
+          <button type="button" data-report-type="category" class="report-type-btn rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Category &amp; Daily</button>
+          <button type="button" data-report-type="ledger" class="report-type-btn rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Expense Ledger</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnReportCopy" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+            <span>Copy</span>
+          </button>
+          <button id="btnReportCsv" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            <i data-lucide="table" class="h-3.5 w-3.5"></i>
+            <span>CSV</span>
+          </button>
+          <button id="btnReportPdf" type="button" class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+            <i data-lucide="file-down" class="h-3.5 w-3.5"></i>
+            <span>PDF Report</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="reportsContainer" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"></div>
     </section>
   </main>
 
@@ -533,6 +630,20 @@
           </div>
         </form>
 
+        <!-- Appearance & Theme -->
+        <div class="rounded-xl border border-slate-200 p-3.5">
+          <div class="mb-2 flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wide text-slate-700">Theme &amp; Accent Color</span>
+            <button id="btnSettingsToggleDark" type="button" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">Switch Dark/Light</button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-accent-pick="emerald" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>Emerald</button>
+            <button type="button" data-accent-pick="indigo" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-indigo-600"></span>Indigo</button>
+            <button type="button" data-accent-pick="rose" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-rose-600"></span>Rose</button>
+            <button type="button" data-accent-pick="amber" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-amber-600"></span>Amber</button>
+          </div>
+        </div>
+
         <!-- Free Real-Time Cloud Sync (Firebase RTDB) -->
         <form id="formCloudSync" class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5">
           <div class="mb-1.5 flex items-center justify-between">
@@ -707,15 +818,44 @@
 
     const TRIP_COLORS = ['#059669', '#2563eb', '#d97706', '#7c3aed', '#db2777', '#0891b2'];
 
+    const THEME_KEY = 'tripsplit_theme_v1';
     let isSharedView = false;
     let isUnlocked = true;
     let cloudPollTimer = null;
+    let cloudEventSource = null;
+
+    function applyTheme(dark, accent) {
+      const root = document.documentElement;
+      root.classList.toggle('dark', Boolean(dark));
+      root.setAttribute('data-accent', accent || 'emerald');
+      const icon = document.getElementById('themeIcon');
+      if (icon) {
+        icon.setAttribute('data-lucide', dark ? 'sun' : 'moon');
+      }
+      try {
+        localStorage.setItem(THEME_KEY, JSON.stringify({ dark: Boolean(dark), accent: accent || 'emerald' }));
+      } catch (e) {}
+    }
+
+    function loadTheme() {
+      try {
+        const raw = localStorage.getItem(THEME_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          applyTheme(Boolean(parsed.dark), parsed.accent || 'emerald');
+          return;
+        }
+      } catch (e) {}
+      applyTheme(false, 'emerald');
+    }
     let state = loadState();
     let balanceChartInstance = null;
     let categoryChartInstance = null;
     let currentSplitMode = 'equal';
     let currentPayerMode = 'single';
     let settlementViewMode = 'transfers';
+    let activeReportType = 'settlement';
+    let myViewMemberId = 'ALL';
     const expandedTransferKeys = {};
     let pendingConfirmCallback = null;
 
@@ -896,10 +1036,93 @@
       return [];
     }
 
+    function mergeById(localArr, remoteArr, deletedMap) {
+      const map = new Map();
+      const all = [...toArray(remoteArr), ...toArray(localArr)];
+      all.forEach(item => {
+        if (!item || !item.id) return;
+        const delTs = deletedMap && deletedMap[item.id];
+        const itemTs = item.updatedAt || 0;
+        if (delTs && delTs >= itemTs) return;
+        const existing = map.get(item.id);
+        if (!existing || itemTs >= (existing.updatedAt || 0)) {
+          map.set(item.id, item);
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function mergeStates(local, remote) {
+      if (!remote || typeof remote !== 'object') return local;
+      const mergedDeleted = { ...(remote.deletedIds || {}), ...(local.deletedIds || {}) };
+      const mergedPeople = mergeById(local.people, remote.people, mergedDeleted);
+      const mergedTrips = mergeById(local.trips, remote.trips, mergedDeleted);
+      const mergedExpenses = mergeById(local.expenses, remote.expenses, mergedDeleted);
+      const mergedSettled = { ...(remote.settledTransfers || {}), ...(local.settledTransfers || {}) };
+      const validTripIds = new Set(mergedTrips.map(t => t.id));
+      const mergedSelected = Array.from(new Set([...toArray(local.selectedTripIds), ...toArray(remote.selectedTripIds)])).filter(id => validTripIds.has(id));
+      const useRemoteMeta = (remote.updatedAt || 0) >= (local.updatedAt || 0);
+      return {
+        ...local,
+        currency: (useRemoteMeta ? remote.currency : local.currency) || '₹',
+        selectedTripIds: mergedSelected,
+        settledTransfers: mergedSettled,
+        deletedIds: mergedDeleted,
+        people: mergedPeople,
+        trips: mergedTrips,
+        expenses: mergedExpenses,
+        lockHash: isSharedView ? (local.lockHash || remote.lockHash || null) : (remote.lockHash || local.lockHash || null),
+        adminHash: remote.adminHash || local.adminHash || null,
+        updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0)
+      };
+    }
+
+    function applyRemoteState(remote, force = false) {
+      if (!remote || typeof remote !== 'object') return;
+      remote.people = toArray(remote.people);
+      remote.trips = toArray(remote.trips);
+      remote.expenses = toArray(remote.expenses);
+      remote.selectedTripIds = toArray(remote.selectedTripIds);
+      if (!remote.settledTransfers || typeof remote.settledTransfers !== 'object') remote.settledTransfers = {};
+      if (typeof remote.showPerTripTransfers !== 'boolean') remote.showPerTripTransfers = false;
+
+      if (force || !state.updatedAt) {
+        const preservedLock = isSharedView ? (state.lockHash || remote.lockHash || null) : remote.lockHash;
+        state = remote;
+        if (preservedLock) state.lockHash = preservedLock;
+      } else {
+        state = mergeStates(state, remote);
+      }
+      if (!isSharedView) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            currency: state.currency || '₹',
+            activeTab: state.activeTab || 'settlement',
+            cloudSync: state.cloudSync,
+            people: [],
+            trips: [],
+            expenses: []
+          }));
+        } catch (e) {}
+      }
+      render();
+    }
+
     async function pushToCloud() {
       const url = getCloudEndpoint();
       if (!url) return false;
       try {
+        // Conflict-safe: fetch remote first & merge concurrent edits before writing
+        try {
+          const getRes = await fetch(url);
+          if (getRes.ok) {
+            const remote = await getRes.json();
+            if (remote && typeof remote === 'object' && (remote.updatedAt || 0) > (state.updatedAt || 0)) {
+              state = mergeStates(state, remote);
+            }
+          }
+        } catch (mergeErr) {}
+
         state.updatedAt = Date.now();
         const res = await fetch(url, {
           method: 'PUT',
@@ -929,28 +1152,7 @@
           return false;
         }
         if (force || !state.updatedAt || (remote.updatedAt && remote.updatedAt > state.updatedAt)) {
-          const preservedLock = isSharedView ? (state.lockHash || remote.lockHash || null) : remote.lockHash;
-          remote.people = toArray(remote.people);
-          remote.trips = toArray(remote.trips);
-          remote.expenses = toArray(remote.expenses);
-          remote.selectedTripIds = toArray(remote.selectedTripIds);
-          if (!remote.settledTransfers || typeof remote.settledTransfers !== 'object') remote.settledTransfers = {};
-          if (typeof remote.showPerTripTransfers !== 'boolean') remote.showPerTripTransfers = false;
-          state = remote;
-          if (preservedLock) state.lockHash = preservedLock;
-          if (!isSharedView) {
-            try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify({
-                currency: state.currency || '₹',
-                activeTab: state.activeTab || 'settlement',
-                cloudSync: state.cloudSync,
-                people: [],
-                trips: [],
-                expenses: []
-              }));
-            } catch (e) {}
-          }
-          render();
+          applyRemoteState(remote, force);
           if (!silent) showToast('Synced from cloud');
         }
         return true;
@@ -962,8 +1164,38 @@
 
     function startCloudPolling() {
       if (cloudPollTimer) clearInterval(cloudPollTimer);
-      if (getCloudEndpoint()) {
-        pullFromCloud(!isSharedView);
+      if (cloudEventSource) {
+        try { cloudEventSource.close(); } catch (e) {}
+        cloudEventSource = null;
+      }
+      const url = getCloudEndpoint();
+      if (!url) return;
+
+      pullFromCloud(!isSharedView);
+
+      // Real-Time Firebase Listener via EventSource (SSE)
+      if (typeof window.EventSource === 'function') {
+        try {
+          cloudEventSource = new EventSource(url);
+          cloudEventSource.addEventListener('put', ev => {
+            try {
+              const payload = JSON.parse(ev.data);
+              if (payload && payload.path === '/' && payload.data && typeof payload.data === 'object') {
+                if (!state.updatedAt || (payload.data.updatedAt && payload.data.updatedAt > state.updatedAt)) {
+                  applyRemoteState(payload.data, !state.updatedAt);
+                }
+              }
+            } catch (e) {}
+          });
+          cloudEventSource.onerror = () => {
+            if (!cloudPollTimer) {
+              cloudPollTimer = setInterval(() => pullFromCloud(true), 6000);
+            }
+          };
+        } catch (e) {
+          cloudPollTimer = setInterval(() => pullFromCloud(true), 6000);
+        }
+      } else {
         cloudPollTimer = setInterval(() => pullFromCloud(true), 6000);
       }
     }
@@ -1163,7 +1395,36 @@
     function render() {
       const { activeExpenses, totalSpend, balances, transfers, separateTransferCount, perTripResults } = computeCombinedSettlement();
 
-      document.getElementById('currencySelect').value = state.currency || '₹';
+      const myViewSel = document.getElementById('myViewSelect');
+      if (myViewSel) {
+        myViewSel.innerHTML = `<option value="ALL">View: All Members</option>` +
+          state.people.map(p => `<option value="${escapeHtml(p.id)}">My View: ${escapeHtml(p.name)}</option>`).join('');
+        if (!state.people.some(p => p.id === myViewMemberId)) myViewMemberId = 'ALL';
+        myViewSel.value = myViewMemberId;
+      }
+
+      const myViewBanner = document.getElementById('myViewBanner');
+      if (myViewMemberId !== 'ALL') {
+        const myBal = balances.find(b => b.id === myViewMemberId) || { name: getPersonName(myViewMemberId), paid: 0, share: 0, net: 0 };
+        const netLabel = myBal.net > 0.01
+          ? `<span class="font-bold text-emerald-700">Gets back ${formatMoney(myBal.net)}</span>`
+          : myBal.net < -0.01
+          ? `<span class="font-bold text-rose-700">Has to pay ${formatMoney(-myBal.net)}</span>`
+          : `<span class="font-semibold text-slate-600">Settled</span>`;
+        document.getElementById('myViewSummaryText').innerHTML = `
+          <span class="rounded-md bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">My View: ${escapeHtml(myBal.name)}</span>
+          <span>Paid: <strong>${formatMoney(myBal.paid)}</strong></span>
+          <span>·</span>
+          <span>Fair Share: <strong>${formatMoney(myBal.share)}</strong></span>
+          <span>·</span>
+          <span>${netLabel}</span>
+        `;
+        myViewBanner.classList.remove('hidden');
+        myViewBanner.classList.add('flex');
+      } else {
+        myViewBanner.classList.add('hidden');
+        myViewBanner.classList.remove('flex');
+      }
 
       // KPIs
       document.getElementById('kpiTotalSpend').textContent = formatMoney(totalSpend);
@@ -1273,6 +1534,7 @@
       renderChart(balances);
       renderCategoryChart(activeExpenses);
       renderExpensesView(activeExpenses);
+      renderReportsView(activeExpenses, totalSpend, balances, transfers, perTripResults);
       renderManageTripsAndPeople();
       syncActiveTab();
 
@@ -1341,6 +1603,11 @@
         }
       });
 
+      const visibleTransfers = myViewMemberId === 'ALL'
+        ? transfers
+        : transfers.filter(t => t.fromId === myViewMemberId || t.toId === myViewMemberId);
+      transfers = visibleTransfers;
+
       const totalToSettle = transfers.reduce((s, t) => s + Math.round(t.amount), 0);
       const alreadyPaid = transfers.reduce((s, t) => {
         const key = `${t.fromId}->${t.toId}:${t.amount}`;
@@ -1376,6 +1643,247 @@
       const paidCount = transfers.filter(t => settledMap[`${t.fromId}->${t.toId}:${t.amount}`]).length;
       if (progressBadge) {
         progressBadge.textContent = `${paidCount}/${transfers.length} paid`;
+      }
+
+      if (settlementViewMode === 'report') {
+        const activeExpenses = state.expenses.filter(e => state.selectedTripIds.includes(e.tripId));
+        const reportCards = transfers.map((t, idx) => {
+          const key = `${t.fromId}->${t.toId}:${t.amount}`;
+          const isPaid = Boolean(settledMap[key]);
+          const fromBal = balances.find(b => b.id === t.fromId) || { paid: 0, share: 0, net: 0 };
+          const toBal = balances.find(b => b.id === t.toId) || { paid: 0, share: 0, net: 0 };
+
+          const tripBreakdownRows = perTripResults.map(item => {
+            const tripExp = activeExpenses.filter(e => e.tripId === item.trip.id);
+            const tripSolved = solveSettlement(tripExp);
+            const fTrip = tripSolved.balances.find(b => b.id === t.fromId) || { paid: 0, share: 0, net: 0 };
+            const tTrip = tripSolved.balances.find(b => b.id === t.toId) || { paid: 0, share: 0, net: 0 };
+            if (fTrip.paid === 0 && fTrip.share === 0 && tTrip.paid === 0 && tTrip.share === 0) return '';
+            return `
+              <tr class="border-t border-slate-100 text-[11px]">
+                <td class="py-1.5 pr-2 font-semibold text-slate-800">${escapeHtml(item.trip.name)}</td>
+                <td class="py-1.5 px-2 text-right text-slate-600">${formatMoney(fTrip.paid)} / ${formatMoney(fTrip.share)}</td>
+                <td class="py-1.5 px-2 text-right font-semibold ${fTrip.net < 0 ? 'text-rose-600' : 'text-emerald-600'}">${fTrip.net > 0 ? '+' : ''}${formatMoney(fTrip.net)}</td>
+                <td class="py-1.5 px-2 text-right text-slate-600">${formatMoney(tTrip.paid)} / ${formatMoney(tTrip.share)}</td>
+                <td class="py-1.5 pl-2 text-right font-semibold ${tTrip.net < 0 ? 'text-rose-600' : 'text-emerald-600'}">${tTrip.net > 0 ? '+' : ''}${formatMoney(tTrip.net)}</td>
+              </tr>
+            `;
+          }).filter(Boolean).join('');
+
+          const relatedExpenses = activeExpenses.filter(exp => {
+            const payers = getExpensePayers(exp);
+            const fInvolved = (payers[t.fromId] > 0) || (exp.splits && exp.splits[t.fromId] > 0);
+            const tInvolved = (payers[t.toId] > 0) || (exp.splits && exp.splits[t.toId] > 0);
+            return fInvolved || tInvolved;
+          });
+
+          return `
+            <div class="rounded-xl border ${isPaid ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200 bg-slate-50/60'} p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">${idx + 1}</span>
+                  <span class="text-sm font-bold text-slate-900">${escapeHtml(t.fromName)} &rarr; ${escapeHtml(t.toName)}</span>
+                  <span class="rounded-md px-2 py-0.5 text-[11px] font-semibold ${isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isPaid ? 'PAID' : 'PENDING'}</span>
+                </div>
+                <span class="text-base font-bold text-emerald-700">${formatMoney(t.amount)}</span>
+              </div>
+
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
+                <div class="rounded-lg bg-white p-2.5 border border-slate-200/70">
+                  <p class="font-bold text-rose-700">${escapeHtml(t.fromName)} (Has to Pay)</p>
+                  <p class="mt-0.5 text-[11px] text-slate-600">Total Paid: <strong>${formatMoney(fromBal.paid)}</strong> · Total Share: <strong>${formatMoney(fromBal.share)}</strong></p>
+                  <p class="text-[11px] font-bold text-rose-600">Net Balance: -${formatMoney(Math.abs(fromBal.net))}</p>
+                </div>
+                <div class="rounded-lg bg-white p-2.5 border border-slate-200/70">
+                  <p class="font-bold text-emerald-700">${escapeHtml(t.toName)} (Receives)</p>
+                  <p class="mt-0.5 text-[11px] text-slate-600">Total Paid: <strong>${formatMoney(toBal.paid)}</strong> · Total Share: <strong>${formatMoney(toBal.share)}</strong></p>
+                  <p class="text-[11px] font-bold text-emerald-600">Net Balance: +${formatMoney(toBal.net)}</p>
+                </div>
+              </div>
+
+              ${tripBreakdownRows ? `
+                <div class="overflow-x-auto rounded-lg border border-slate-200/70 bg-white p-2.5">
+                  <p class="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">Trip-by-Trip Audit</p>
+                  <table class="w-full text-left">
+                    <thead>
+                      <tr class="text-[10px] font-semibold uppercase text-slate-400">
+                        <th class="pb-1 pr-2">Trip</th>
+                        <th class="pb-1 px-2 text-right">${escapeHtml(t.fromName)} Paid/Share</th>
+                        <th class="pb-1 px-2 text-right">Net</th>
+                        <th class="pb-1 px-2 text-right">${escapeHtml(t.toName)} Paid/Share</th>
+                        <th class="pb-1 pl-2 text-right">Net</th>
+                      </tr>
+                    </thead>
+                    <tbody>${tripBreakdownRows}</tbody>
+                  </table>
+                </div>` : ''}
+
+              ${relatedExpenses.length ? `
+                <div class="rounded-lg border border-slate-200/70 bg-white p-2.5">
+                  <p class="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">Contributing Expenses (${relatedExpenses.length})</p>
+                  <div class="max-h-36 space-y-1 overflow-y-auto text-[11px]">
+                    ${relatedExpenses.map(exp => {
+                      const trip = getTrip(exp.tripId);
+                      const payersList = Object.entries(getExpensePayers(exp))
+                        .filter(([, a]) => Number(a) > 0)
+                        .map(([pid]) => escapeHtml(getPersonName(pid)))
+                        .join('+');
+                      const fShare = (exp.splits && exp.splits[t.fromId]) || 0;
+                      const tShare = (exp.splits && exp.splits[t.toId]) || 0;
+                      return `
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-1 last:border-0">
+                          <span class="text-slate-700">${exp.date ? `<span class="text-slate-400">${escapeHtml(exp.date)}</span> · ` : ''}<strong>[${escapeHtml(trip ? trip.name : 'Trip')}]</strong> ${escapeHtml(exp.description)} · <strong>${formatMoney(exp.amount)}</strong> <span class="text-slate-400">(Paid: ${payersList})</span></span>
+                          <span class="text-slate-500">${escapeHtml(t.fromName)}: ${formatMoney(fShare)} · ${escapeHtml(t.toName)}: ${formatMoney(tShare)}</span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        // Additional Reporting: Category Summary, Per-Trip Summary & Member Statement
+        const combinedTotal = activeExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+        const catMap = {};
+        let largestExp = null;
+        activeExpenses.forEach(e => {
+          const cat = e.category || 'Other';
+          if (!catMap[cat]) catMap[cat] = { count: 0, total: 0 };
+          catMap[cat].count++;
+          catMap[cat].total += Number(e.amount) || 0;
+          if (!largestExp || (Number(e.amount) || 0) > (Number(largestExp.amount) || 0)) largestExp = e;
+        });
+
+        const topPayer = balances.slice().sort((a, b) => b.paid - a.paid)[0];
+        const categoryRows = Object.entries(catMap)
+          .sort((a, b) => b[1].total - a[1].total)
+          .map(([cat, info]) => {
+            const pct = combinedTotal > 0 ? Math.round((info.total / combinedTotal) * 100) : 0;
+            return `
+              <tr class="border-t border-slate-100 text-[11px]">
+                <td class="py-1.5 pr-2 font-semibold text-slate-800">${escapeHtml(cat)}</td>
+                <td class="py-1.5 px-2 text-right text-slate-600">${info.count}</td>
+                <td class="py-1.5 px-2 text-right font-semibold text-slate-900">${formatMoney(info.total)}</td>
+                <td class="py-1.5 pl-2 text-right text-slate-500">${pct}%</td>
+              </tr>
+            `;
+          }).join('');
+
+        const tripSummaryRows = perTripResults.map(item => {
+          const pct = combinedTotal > 0 ? Math.round((item.totalSpend / combinedTotal) * 100) : 0;
+          return `
+            <tr class="border-t border-slate-100 text-[11px]">
+              <td class="py-1.5 pr-2 font-semibold text-slate-800">${escapeHtml(item.trip.name)}</td>
+              <td class="py-1.5 px-2 text-right text-slate-600">${item.expenseCount}</td>
+              <td class="py-1.5 px-2 text-right font-semibold text-slate-900">${formatMoney(item.totalSpend)}</td>
+              <td class="py-1.5 px-2 text-right text-slate-500">${pct}%</td>
+              <td class="py-1.5 pl-2 text-right text-slate-600">${item.transfers.length}</td>
+            </tr>
+          `;
+        }).join('');
+
+        const activeBalances = balances.filter(b => b.paid > 0 || b.share > 0);
+        const memberRows = activeBalances.map(b => {
+          const paidCount = activeExpenses.filter(e => (getExpensePayers(e)[b.id] || 0) > 0).length;
+          const sharePct = combinedTotal > 0 ? Math.round((b.share / combinedTotal) * 100) : 0;
+          const actionText = b.net > 0.01 ? `Gets back ${formatMoney(b.net)}` : b.net < -0.01 ? `Pays ${formatMoney(-b.net)}` : 'Settled';
+          const actionCls = b.net > 0.01 ? 'text-emerald-700 font-bold' : b.net < -0.01 ? 'text-rose-700 font-bold' : 'text-slate-500';
+          return `
+            <tr class="border-t border-slate-100 text-[11px]">
+              <td class="py-1.5 pr-2 font-semibold text-slate-800">${escapeHtml(b.name)}</td>
+              <td class="py-1.5 px-2 text-right text-slate-600">${paidCount}</td>
+              <td class="py-1.5 px-2 text-right text-slate-700">${formatMoney(b.paid)}</td>
+              <td class="py-1.5 px-2 text-right text-slate-700">${formatMoney(b.share)} (${sharePct}%)</td>
+              <td class="py-1.5 pl-2 text-right ${actionCls}">${actionText}</td>
+            </tr>
+          `;
+        }).join('');
+
+        container.innerHTML = `
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+            <span class="font-semibold text-slate-700">Complete Audit Report (${transfers.length} ${transfers.length === 1 ? 'transfer' : 'transfers'} across ${perTripResults.length} trips)</span>
+            <div class="flex items-center gap-2">
+              <button type="button" data-report-action="copy" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100">
+                <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+                <span>Copy Report</span>
+              </button>
+              <button type="button" data-report-action="pdf" class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-700">
+                <i data-lucide="file-down" class="h-3.5 w-3.5"></i>
+                <span>Download PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Highlights Strip -->
+          <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3 text-xs">
+            <div class="rounded-xl border border-slate-200 bg-white p-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Top Payer</p>
+              <p class="mt-0.5 font-bold text-slate-900">${topPayer ? `${escapeHtml(topPayer.name)} (${formatMoney(topPayer.paid)})` : '-'}</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-white p-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Largest Expense</p>
+              <p class="mt-0.5 truncate font-bold text-slate-900">${largestExp ? `${escapeHtml(largestExp.description)} (${formatMoney(largestExp.amount)})` : '-'}</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-white p-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Active Members</p>
+              <p class="mt-0.5 font-bold text-slate-900">${activeBalances.length} of ${state.people.length} members</p>
+            </div>
+          </div>
+
+          <!-- Trip & Category Reporting Tables -->
+          <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white p-3">
+              <p class="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-600">Trip Summary Report</p>
+              <table class="w-full text-left">
+                <thead>
+                  <tr class="text-[10px] font-semibold uppercase text-slate-400">
+                    <th class="pb-1 pr-2">Trip</th>
+                    <th class="pb-1 px-2 text-right">Items</th>
+                    <th class="pb-1 px-2 text-right">Total</th>
+                    <th class="pb-1 px-2 text-right">%</th>
+                    <th class="pb-1 pl-2 text-right">Transfers</th>
+                  </tr>
+                </thead>
+                <tbody>${tripSummaryRows}</tbody>
+              </table>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white p-3">
+              <p class="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-600">Category Summary Report</p>
+              <table class="w-full text-left">
+                <thead>
+                  <tr class="text-[10px] font-semibold uppercase text-slate-400">
+                    <th class="pb-1 pr-2">Category</th>
+                    <th class="pb-1 px-2 text-right">Items</th>
+                    <th class="pb-1 px-2 text-right">Total</th>
+                    <th class="pb-1 pl-2 text-right">%</th>
+                  </tr>
+                </thead>
+                <tbody>${categoryRows}</tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Member Statement Report -->
+          <div class="mb-4 overflow-x-auto rounded-xl border border-slate-200 bg-white p-3">
+            <p class="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-600">Member Statement Report</p>
+            <table class="w-full text-left">
+              <thead>
+                <tr class="text-[10px] font-semibold uppercase text-slate-400">
+                  <th class="pb-1 pr-2">Member</th>
+                  <th class="pb-1 px-2 text-right">Bills Paid</th>
+                  <th class="pb-1 px-2 text-right">Total Paid</th>
+                  <th class="pb-1 px-2 text-right">Fair Share</th>
+                  <th class="pb-1 pl-2 text-right">Final Action</th>
+                </tr>
+              </thead>
+              <tbody>${memberRows}</tbody>
+            </table>
+          </div>
+
+          <div class="space-y-4">${reportCards}</div>
+        `;
+        return;
       }
 
       if (settlementViewMode === 'person') {
@@ -1592,9 +2100,10 @@
         } else if (b.net < -0.01) {
           statusBadge = `<span class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">Has to pay ${formatMoney(-b.net)}</span>`;
         }
+        const isMe = b.id === myViewMemberId;
         return `
-          <tr>
-            <td class="py-2.5 pr-3 font-medium text-slate-900">${escapeHtml(b.name)}</td>
+          <tr class="${isMe ? 'bg-emerald-50/70' : ''}">
+            <td class="py-2.5 pr-3 font-medium text-slate-900">${escapeHtml(b.name)}${isMe ? ' <span class="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">YOU</span>' : ''}</td>
             <td class="py-2.5 px-3 text-right text-slate-600">${formatMoney(b.paid)}</td>
             <td class="py-2.5 px-3 text-right text-slate-600">${formatMoney(b.share)}</td>
             <td class="py-2.5 px-3 text-right ${netClass}">${netPrefix}${formatMoney(b.net)}</td>
@@ -1758,6 +2267,13 @@
         ? activeExpenses
         : state.expenses.filter(e => e.tripId === state.expenseFilterTrip);
 
+      if (myViewMemberId !== 'ALL') {
+        list = list.filter(e => {
+          const payers = getExpensePayers(e);
+          return (payers[myViewMemberId] > 0) || (e.splits && e.splits[myViewMemberId] > 0);
+        });
+      }
+
       if (search) {
         list = list.filter(e => {
           const payers = Object.keys(getExpensePayers(e)).map(getPersonName).join(' ').toLowerCase();
@@ -1866,8 +2382,245 @@
       }
     }
 
+    function renderReportsView(activeExpenses, totalSpend, balances, transfers, perTripResults) {
+      const container = document.getElementById('reportsContainer');
+      if (!container) return;
+
+      document.querySelectorAll('.report-type-btn').forEach(btn => {
+        const isAct = btn.dataset.reportType === activeReportType;
+        btn.className = isAct
+          ? 'report-type-btn rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white'
+          : 'report-type-btn rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100';
+      });
+
+      if (state.selectedTripIds.length === 0) {
+        container.innerHTML = `<p class="py-8 text-center text-sm text-slate-500">Select at least one trip above to generate reports.</p>`;
+        return;
+      }
+
+      if (activeReportType === 'settlement') {
+        const settledMap = state.settledTransfers || {};
+        const rows = transfers.map((t, i) => {
+          const key = `${t.fromId}->${t.toId}:${t.amount}`;
+          const paid = Boolean(settledMap[key]);
+          return `
+            <tr class="border-t border-slate-100 text-xs">
+              <td class="py-2.5 pr-3 text-slate-500">${i + 1}</td>
+              <td class="py-2.5 px-3 font-semibold text-slate-900">${escapeHtml(t.fromName)}</td>
+              <td class="py-2.5 px-3 font-semibold text-slate-900">${escapeHtml(t.toName)}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-emerald-700">${formatMoney(t.amount)}</td>
+              <td class="py-2.5 pl-3 text-right"><span class="rounded-full px-2 py-0.5 text-[11px] font-semibold ${paid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${paid ? 'Paid' : 'Pending'}</span></td>
+            </tr>
+          `;
+        }).join('');
+        container.innerHTML = `
+          <h3 class="mb-1 text-base font-bold text-slate-900">Combined Settlement Audit Report</h3>
+          <p class="mb-4 text-xs text-slate-500">${perTripResults.length} trips combined · Total spend ${formatMoney(totalSpend)} · ${transfers.length} simplified transfers</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                  <th class="pb-2 pr-3">#</th>
+                  <th class="pb-2 px-3">Payer</th>
+                  <th class="pb-2 px-3">Receiver</th>
+                  <th class="pb-2 px-3 text-right">Amount</th>
+                  <th class="pb-2 pl-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody>${rows || '<tr><td colspan="5" class="py-6 text-center text-xs text-slate-500">All settled up!</td></tr>'}</tbody>
+            </table>
+          </div>
+        `;
+      } else if (activeReportType === 'members') {
+        const activeBals = balances.filter(b => b.paid > 0 || b.share > 0);
+        const rows = activeBals.map(b => {
+          const paidExps = activeExpenses.filter(e => (getExpensePayers(e)[b.id] || 0) > 0);
+          const maxSingle = paidExps.reduce((m, e) => Math.max(m, Number(getExpensePayers(e)[b.id]) || 0), 0);
+          const pct = totalSpend > 0 ? Math.round((b.share / totalSpend) * 100) : 0;
+          const status = b.net > 0.01 ? `Gets back ${formatMoney(b.net)}` : b.net < -0.01 ? `Has to pay ${formatMoney(-b.net)}` : 'Settled';
+          const cls = b.net > 0.01 ? 'text-emerald-700 font-bold' : b.net < -0.01 ? 'text-rose-700 font-bold' : 'text-slate-500';
+          return `
+            <tr class="border-t border-slate-100 text-xs">
+              <td class="py-2.5 pr-3 font-semibold text-slate-900">${escapeHtml(b.name)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-600">${paidExps.length}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${formatMoney(b.paid)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${formatMoney(b.share)} (${pct}%)</td>
+              <td class="py-2.5 px-3 text-right text-slate-600">${formatMoney(maxSingle)}</td>
+              <td class="py-2.5 pl-3 text-right ${cls}">${status}</td>
+            </tr>
+          `;
+        }).join('');
+        container.innerHTML = `
+          <h3 class="mb-1 text-base font-bold text-slate-900">Member Financial Statement</h3>
+          <p class="mb-4 text-xs text-slate-500">Complete paid, fair share, highest bill paid, and net balance per active member</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                  <th class="pb-2 pr-3">Member</th>
+                  <th class="pb-2 px-3 text-right">Bills Paid</th>
+                  <th class="pb-2 px-3 text-right">Total Paid</th>
+                  <th class="pb-2 px-3 text-right">Fair Share</th>
+                  <th class="pb-2 px-3 text-right">Highest Paid</th>
+                  <th class="pb-2 pl-3 text-right">Net Action</th>
+                </tr>
+              </thead>
+              <tbody>${rows || '<tr><td colspan="6" class="py-6 text-center text-xs text-slate-500">No active members.</td></tr>'}</tbody>
+            </table>
+          </div>
+        `;
+      } else if (activeReportType === 'trips') {
+        const rows = perTripResults.map(item => {
+          const tripExps = activeExpenses.filter(e => e.tripId === item.trip.id);
+          const tripSolved = solveSettlement(tripExps);
+          const activeCnt = tripSolved.balances.filter(b => b.paid > 0 || b.share > 0).length;
+          const avgTrip = activeCnt > 0 ? item.totalSpend / activeCnt : 0;
+          const topTripPayer = tripSolved.balances.slice().sort((a, b) => b.paid - a.paid)[0];
+          const pct = totalSpend > 0 ? Math.round((item.totalSpend / totalSpend) * 100) : 0;
+          return `
+            <tr class="border-t border-slate-100 text-xs">
+              <td class="py-2.5 pr-3 font-semibold text-slate-900">${escapeHtml(item.trip.name)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-600">${item.expenseCount}</td>
+              <td class="py-2.5 px-3 text-right text-slate-600">${activeCnt}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-slate-900">${formatMoney(item.totalSpend)} (${pct}%)</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${formatMoney(avgTrip)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${topTripPayer ? `${escapeHtml(topTripPayer.name)} (${formatMoney(topTripPayer.paid)})` : '-'}</td>
+              <td class="py-2.5 pl-3 text-right font-semibold text-indigo-700">${item.transfers.length}</td>
+            </tr>
+          `;
+        }).join('');
+        container.innerHTML = `
+          <h3 class="mb-1 text-base font-bold text-slate-900">Trip-by-Trip Comparison Report</h3>
+          <p class="mb-4 text-xs text-slate-500">Side-by-side spend, active members, average cost, top payer, and separate transfers per trip</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                  <th class="pb-2 pr-3">Trip</th>
+                  <th class="pb-2 px-3 text-right">Expenses</th>
+                  <th class="pb-2 px-3 text-right">Members</th>
+                  <th class="pb-2 px-3 text-right">Total Spend</th>
+                  <th class="pb-2 px-3 text-right">Avg / Person</th>
+                  <th class="pb-2 px-3 text-right">Top Payer</th>
+                  <th class="pb-2 pl-3 text-right">Sep. Transfers</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        `;
+      } else if (activeReportType === 'category') {
+        const catMap = {};
+        const dateMap = {};
+        activeExpenses.forEach(e => {
+          const cat = e.category || 'Other';
+          if (!catMap[cat]) catMap[cat] = { count: 0, total: 0 };
+          catMap[cat].count++;
+          catMap[cat].total += Number(e.amount) || 0;
+
+          const dt = e.date || 'No Date';
+          if (!dateMap[dt]) dateMap[dt] = { count: 0, total: 0 };
+          dateMap[dt].count++;
+          dateMap[dt].total += Number(e.amount) || 0;
+        });
+
+        const catRows = Object.entries(catMap).sort((a, b) => b[1].total - a[1].total).map(([cat, info]) => `
+          <tr class="border-t border-slate-100 text-xs">
+            <td class="py-2 pr-3 font-semibold text-slate-900">${escapeHtml(cat)}</td>
+            <td class="py-2 px-3 text-right text-slate-600">${info.count}</td>
+            <td class="py-2 px-3 text-right font-bold text-slate-900">${formatMoney(info.total)}</td>
+            <td class="py-2 pl-3 text-right text-slate-500">${totalSpend > 0 ? Math.round((info.total / totalSpend) * 100) : 0}%</td>
+          </tr>
+        `).join('');
+
+        const dateRows = Object.entries(dateMap).sort((a, b) => a[0].localeCompare(b[0])).map(([dt, info]) => `
+          <tr class="border-t border-slate-100 text-xs">
+            <td class="py-2 pr-3 font-semibold text-slate-900">${escapeHtml(dt)}</td>
+            <td class="py-2 px-3 text-right text-slate-600">${info.count}</td>
+            <td class="py-2 pl-3 text-right font-bold text-slate-900">${formatMoney(info.total)}</td>
+          </tr>
+        `).join('');
+
+        container.innerHTML = `
+          <h3 class="mb-1 text-base font-bold text-slate-900">Category &amp; Daily Spend Report</h3>
+          <p class="mb-4 text-xs text-slate-500">Spending breakdown by category and by date</p>
+          <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div class="overflow-x-auto">
+              <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">By Category</p>
+              <table class="w-full text-left">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                    <th class="pb-2 pr-3">Category</th>
+                    <th class="pb-2 px-3 text-right">Items</th>
+                    <th class="pb-2 px-3 text-right">Total</th>
+                    <th class="pb-2 pl-3 text-right">%</th>
+                  </tr>
+                </thead>
+                <tbody>${catRows}</tbody>
+              </table>
+            </div>
+            <div class="overflow-x-auto">
+              <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">By Date</p>
+              <table class="w-full text-left">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                    <th class="pb-2 pr-3">Date</th>
+                    <th class="pb-2 px-3 text-right">Items</th>
+                    <th class="pb-2 pl-3 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody>${dateRows}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else if (activeReportType === 'ledger') {
+        const rows = activeExpenses.slice().reverse().map(exp => {
+          const trip = getTrip(exp.tripId);
+          const payers = Object.entries(getExpensePayers(exp))
+            .filter(([, a]) => Number(a) > 0)
+            .map(([pid, a]) => `${escapeHtml(getPersonName(pid))} (${formatMoney(a)})`)
+            .join(', ');
+          const splitSummary = exp.splits
+            ? Object.entries(exp.splits).filter(([, a]) => Number(a) > 0).map(([pid, a]) => `${escapeHtml(getPersonName(pid))}: ${formatMoney(a)}`).join(', ')
+            : '';
+          return `
+            <tr class="border-t border-slate-100 text-xs">
+              <td class="py-2 pr-2 text-slate-500 whitespace-nowrap">${escapeHtml(exp.date || '-')}</td>
+              <td class="py-2 px-2 font-medium text-slate-700">${escapeHtml(trip ? trip.name : '-')}</td>
+              <td class="py-2 px-2 font-semibold text-slate-900">${escapeHtml(exp.description)}</td>
+              <td class="py-2 px-2 text-slate-600">${escapeHtml(exp.category || 'Other')}</td>
+              <td class="py-2 px-2 text-slate-700">${payers}</td>
+              <td class="py-2 px-2 text-[11px] text-slate-500">${splitSummary}</td>
+              <td class="py-2 pl-2 text-right font-bold text-slate-900">${formatMoney(exp.amount)}</td>
+            </tr>
+          `;
+        }).join('');
+        container.innerHTML = `
+          <h3 class="mb-1 text-base font-bold text-slate-900">Full Expense Ledger</h3>
+          <p class="mb-4 text-xs text-slate-500">Complete itemized log (${activeExpenses.length} expenses)</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                  <th class="pb-2 pr-2">Date</th>
+                  <th class="pb-2 px-2">Trip</th>
+                  <th class="pb-2 px-2">Description</th>
+                  <th class="pb-2 px-2">Category</th>
+                  <th class="pb-2 px-2">Paid By</th>
+                  <th class="pb-2 px-2">Splits</th>
+                  <th class="pb-2 pl-2 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody>${rows || '<tr><td colspan="7" class="py-6 text-center text-xs text-slate-500">No expenses logged.</td></tr>'}</tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
     function syncActiveTab() {
-      const views = ['settlement', 'expenses', 'trips'];
+      const views = ['settlement', 'expenses', 'reports', 'trips'];
       views.forEach(v => {
         const el = document.getElementById(`view-${v}`);
         if (v === state.activeTab) {
@@ -2367,12 +3120,16 @@
 
     // Event Listeners
     document.addEventListener('DOMContentLoaded', () => {
+      loadTheme();
       render();
       startCloudPolling();
 
-      document.getElementById('currencySelect').addEventListener('change', e => {
-        state.currency = e.target.value;
-        saveState();
+      document.getElementById('myViewSelect').addEventListener('change', e => {
+        myViewMemberId = e.target.value;
+        render();
+      });
+      document.getElementById('btnClearMyView').addEventListener('click', () => {
+        myViewMemberId = 'ALL';
         render();
       });
 
@@ -2570,7 +3327,8 @@
           payers,
           splitMode: currentSplitMode,
           rawMeta,
-          splits
+          splits,
+          updatedAt: Date.now()
         };
 
         if (id) {
@@ -2601,7 +3359,8 @@
           id: 'trip_' + Date.now(),
           name,
           date,
-          color: TRIP_COLORS[state.trips.length % TRIP_COLORS.length]
+          color: TRIP_COLORS[state.trips.length % TRIP_COLORS.length],
+          updatedAt: Date.now()
         };
         state.trips.push(newTrip);
         state.selectedTripIds.push(newTrip.id);
@@ -2617,7 +3376,7 @@
         const input = document.getElementById('inputPersonName');
         const name = input.value.trim();
         if (!name) return;
-        state.people.push({ id: 'p_' + Date.now(), name });
+        state.people.push({ id: 'p_' + Date.now(), name, updatedAt: Date.now() });
         input.value = '';
         saveState();
         render();
@@ -2645,6 +3404,8 @@
         if (delBtn) {
           const eid = delBtn.dataset.deleteExpense;
           openConfirm('Delete Expense', 'Remove this expense from the trip?', () => {
+            if (!state.deletedIds) state.deletedIds = {};
+            state.deletedIds[eid] = Date.now();
             state.expenses = state.expenses.filter(item => item.id !== eid);
             saveState();
             render();
@@ -2660,6 +3421,9 @@
         const tid = delBtn.dataset.deleteTrip;
         const trip = getTrip(tid);
         openConfirm('Delete Trip', `Delete "${trip ? trip.name : 'this trip'}" and all its expenses?`, () => {
+          if (!state.deletedIds) state.deletedIds = {};
+          state.deletedIds[tid] = Date.now();
+          state.expenses.filter(exp => exp.tripId === tid).forEach(exp => { state.deletedIds[exp.id] = Date.now(); });
           state.trips = state.trips.filter(t => t.id !== tid);
           state.selectedTripIds = state.selectedTripIds.filter(id => id !== tid);
           state.expenses = state.expenses.filter(exp => exp.tripId !== tid);
@@ -2681,6 +3445,8 @@
           showToast('Cannot remove a member who is part of existing expenses.');
           return;
         }
+        if (!state.deletedIds) state.deletedIds = {};
+        state.deletedIds[pid] = Date.now();
         state.people = state.people.filter(p => p.id !== pid);
         saveState();
         render();
@@ -2770,8 +3536,14 @@
         });
       });
 
-      // Toggle transfer details or settled status
+      // Toggle transfer details, report actions, or settled status
       document.getElementById('settlementList').addEventListener('click', e => {
+        const reportBtn = e.target.closest('[data-report-action]');
+        if (reportBtn) {
+          if (reportBtn.dataset.reportAction === 'pdf') exportPdfReport();
+          if (reportBtn.dataset.reportAction === 'copy') copyCombinedSummary();
+          return;
+        }
         const detailBtn = e.target.closest('[data-toggle-detail]');
         if (detailBtn) {
           const dKey = detailBtn.dataset.toggleDetail;
@@ -2799,6 +3571,16 @@
       });
 
       // Export, Share, Backup, Restore, Reset Demo, Reset All
+      document.querySelectorAll('.report-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeReportType = btn.dataset.reportType;
+          render();
+        });
+      });
+      document.getElementById('btnReportCopy').addEventListener('click', copyCombinedSummary);
+      document.getElementById('btnReportCsv').addEventListener('click', exportCsv);
+      document.getElementById('btnReportPdf').addEventListener('click', exportPdfReport);
+
       document.getElementById('btnCopySummary').addEventListener('click', copyCombinedSummary);
       document.getElementById('btnWhatsAppShare').addEventListener('click', shareOnWhatsApp);
       document.getElementById('btnExportPdf').addEventListener('click', exportPdfReport);
@@ -2967,9 +3749,29 @@
         }
       });
 
+      const toggleDarkMode = () => {
+        const isDark = !document.documentElement.classList.contains('dark');
+        const accent = document.documentElement.getAttribute('data-accent') || 'emerald';
+        applyTheme(isDark, accent);
+        if (window.lucide) window.lucide.createIcons();
+      };
+      document.getElementById('btnToggleTheme').addEventListener('click', toggleDarkMode);
+      document.getElementById('btnSettingsToggleDark').addEventListener('click', toggleDarkMode);
+      document.querySelectorAll('.accent-pick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const isDark = document.documentElement.classList.contains('dark');
+          applyTheme(isDark, btn.dataset.accentPick);
+          showToast('Theme updated');
+        });
+      });
+
       document.getElementById('btnDisconnectCloud').addEventListener('click', () => {
         delete state.cloudSync;
         if (cloudPollTimer) clearInterval(cloudPollTimer);
+        if (cloudEventSource) {
+          try { cloudEventSource.close(); } catch (e) {}
+          cloudEventSource = null;
+        }
         saveState();
         render();
         showToast('Cloud sync disconnected');
