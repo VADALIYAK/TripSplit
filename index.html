@@ -68,6 +68,10 @@
           <i data-lucide="lock" class="h-4 w-4 text-amber-600"></i>
           <span>Share Link</span>
         </button>
+        <button id="btnOpenSettings" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50" title="Settings &amp; Reset">
+          <i data-lucide="settings" class="h-4 w-4 text-slate-600"></i>
+          <span class="hidden sm:inline">Settings</span>
+        </button>
         <button id="btnOpenAddExpense" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.99]">
           <i data-lucide="plus" class="h-4 w-4"></i>
           <span>Add Expense</span>
@@ -88,6 +92,24 @@
         <i data-lucide="unlock" class="h-3.5 w-3.5"></i>
         <span>Unlock to Edit</span>
       </button>
+    </div>
+
+    <!-- Shared Link Unlocked Sync Banner -->
+    <div id="sharedEditBanner" class="mb-5 hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900 shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <i data-lucide="refresh-cw" class="h-4 w-4 shrink-0 text-indigo-600"></i>
+        <span><strong>Shared Link Unlocked:</strong> Changes stay in this browser until you copy an updated link back or save them to your device.</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnCopyUpdatedLink" type="button" class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">
+          <i data-lucide="link" class="h-3.5 w-3.5"></i>
+          <span>Copy Updated Link</span>
+        </button>
+        <button id="btnSaveSharedToLocal" type="button" class="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100">
+          <i data-lucide="save" class="h-3.5 w-3.5"></i>
+          <span>Save to My Data</span>
+        </button>
+      </div>
     </div>
     <!-- Summary KPI Strip -->
     <section class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
@@ -156,23 +178,7 @@
           <i data-lucide="table" class="h-3.5 w-3.5"></i>
           <span>CSV</span>
         </button>
-        <button id="btnBackupJson" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50" title="Download JSON backup">
-          <i data-lucide="download" class="h-3.5 w-3.5"></i>
-          <span>Backup</span>
-        </button>
-        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50" title="Restore JSON backup">
-          <i data-lucide="upload" class="h-3.5 w-3.5"></i>
-          <span>Restore</span>
-          <input id="inputRestoreJson" type="file" accept=".json,application/json" class="hidden" />
-        </label>
-        <button id="btnResetDemo" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50" title="Restore sample trips">
-          <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
-          <span>Reset Demo</span>
-        </button>
-        <button id="btnResetAll" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100" title="Clear all trips and expenses">
-          <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
-          <span>Reset All</span>
-        </button>
+        <!-- Backup, Restore & Reset controls are inside Settings -->
       </div>
     </div>
 
@@ -454,6 +460,84 @@
         <div class="flex justify-end gap-2 pt-1">
           <button id="btnCancelUnlockModal" type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
           <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Settings (Password-Protected Reset & Backup) -->
+  <div id="modalSettings" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-4 flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">Settings &amp; Data</h3>
+        <button id="btnCloseSettingsModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-5">
+        <!-- Admin Password for Reset -->
+        <form id="formAdminPassword" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+          <div class="mb-2 flex items-center justify-between">
+            <label for="adminPasswordInput" class="text-xs font-bold uppercase tracking-wide text-slate-700">Reset Protection Password</label>
+            <span id="adminPasswordStatus" class="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Not Set</span>
+          </div>
+          <p class="mb-2.5 text-xs text-slate-500">Protect <strong>Reset Demo</strong> and <strong>Clear All Data</strong> with a password so nobody resets data by accident.</p>
+          <div class="flex gap-2">
+            <input id="adminPasswordInput" type="password" minlength="3" placeholder="Set new reset password..." class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none" />
+            <button type="submit" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">Save</button>
+          </div>
+        </form>
+
+        <!-- Backup & Restore -->
+        <div class="rounded-xl border border-slate-200 p-3.5">
+          <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-700">Backup &amp; Restore</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnBackupJson" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <i data-lucide="download" class="h-3.5 w-3.5"></i>
+              <span>Backup JSON</span>
+            </button>
+            <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+              <span>Restore JSON</span>
+              <input id="inputRestoreJson" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Danger Zone (Protected) -->
+        <div class="rounded-xl border border-rose-200 bg-rose-50/50 p-3.5">
+          <p class="mb-1 text-xs font-bold uppercase tracking-wide text-rose-800">Danger Zone (Password Protected)</p>
+          <p class="mb-3 text-xs text-rose-700">Hidden here to prevent accidental resets.</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnResetDemo" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+              <span>Reset Demo</span>
+            </button>
+            <button id="btnResetAll" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700">
+              <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+              <span>Clear All Data</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Password-Protected Reset Confirmation -->
+  <div id="modalResetAuth" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+      <h3 id="resetAuthTitle" class="text-base font-bold text-slate-900">Confirm Reset</h3>
+      <p id="resetAuthMessage" class="mt-1.5 text-xs text-slate-600">Enter your reset password to continue.</p>
+      <form id="formResetAuth" class="mt-4 space-y-3">
+        <div>
+          <label for="resetAuthPassword" class="sr-only">Reset Password</label>
+          <input id="resetAuthPassword" type="password" required placeholder="Enter password..." class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-rose-500 focus:bg-white focus:outline-none" />
+          <p id="resetAuthError" class="mt-1 hidden text-xs font-medium text-rose-600">Incorrect password.</p>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button id="btnCancelResetAuth" type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Confirm Reset</button>
         </div>
       </form>
     </div>
@@ -834,6 +918,26 @@
       } else {
         banner.classList.add('hidden');
         banner.classList.remove('flex');
+      }
+
+      const sharedEditBanner = document.getElementById('sharedEditBanner');
+      if (isSharedView && !locked) {
+        sharedEditBanner.classList.remove('hidden');
+        sharedEditBanner.classList.add('flex');
+      } else {
+        sharedEditBanner.classList.add('hidden');
+        sharedEditBanner.classList.remove('flex');
+      }
+
+      const adminStatus = document.getElementById('adminPasswordStatus');
+      if (adminStatus) {
+        if (state.adminHash) {
+          adminStatus.textContent = 'Protected';
+          adminStatus.className = 'rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800';
+        } else {
+          adminStatus.textContent = 'Not Set';
+          adminStatus.className = 'rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700';
+        }
       }
 
       ['btnOpenAddExpense', 'btnOpenAddTrip', 'btnAddTripInline', 'btnResetDemo', 'btnResetAll'].forEach(bid => {
@@ -2052,9 +2156,113 @@
         e.target.value = '';
       });
 
+      // Shared Link Sync Actions
+      document.getElementById('btnCopyUpdatedLink').addEventListener('click', () => {
+        const baseUrl = window.location.href.split('#')[0];
+        const shareUrl = `${baseUrl}#data=${encodeStateToBase64(state)}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareUrl).then(() => {
+            showToast('Updated link copied — send it back to sync');
+          }).catch(() => fallbackCopy(shareUrl));
+        } else {
+          fallbackCopy(shareUrl);
+        }
+      });
+
+      document.getElementById('btnSaveSharedToLocal').addEventListener('click', () => {
+        isSharedView = false;
+        isUnlocked = true;
+        const cleanState = { ...state };
+        delete cleanState.lockHash;
+        state = cleanState;
+        try {
+          if (window.location.hash && window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        } catch (e) {
+          // Ignore history errors
+        }
+        saveState();
+        render();
+        showToast('Shared data saved to your device');
+      });
+
+      // Settings Modal
+      const closeSettingsModal = () => {
+        const m = document.getElementById('modalSettings');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+      document.getElementById('btnOpenSettings').addEventListener('click', () => {
+        document.getElementById('adminPasswordInput').value = '';
+        const m = document.getElementById('modalSettings');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+      document.getElementById('btnCloseSettingsModal').addEventListener('click', closeSettingsModal);
+
+      document.getElementById('formAdminPassword').addEventListener('submit', async e => {
+        e.preventDefault();
+        const pw = document.getElementById('adminPasswordInput').value;
+        if (!pw || pw.length < 3) return;
+        state.adminHash = await hashPassword(pw);
+        document.getElementById('adminPasswordInput').value = '';
+        saveState();
+        render();
+        showToast('Reset protection password saved');
+      });
+
+      // Password-Protected Reset Demo & Clear All Data
+      let pendingResetAction = null;
+      const openResetAuth = (title, message, onVerified) => {
+        pendingResetAction = onVerified;
+        document.getElementById('resetAuthTitle').textContent = title;
+        const hasAdminPw = Boolean(state.adminHash);
+        const inp = document.getElementById('resetAuthPassword');
+        inp.value = '';
+        inp.type = hasAdminPw ? 'password' : 'text';
+        inp.placeholder = hasAdminPw ? 'Enter reset password...' : 'Type RESET to confirm...';
+        document.getElementById('resetAuthMessage').textContent = hasAdminPw
+          ? `${message} Enter your reset protection password:`
+          : `${message} Type RESET to confirm (or set a password in Settings):`;
+        document.getElementById('resetAuthError').classList.add('hidden');
+        const m = document.getElementById('modalResetAuth');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+      const closeResetAuth = () => {
+        const m = document.getElementById('modalResetAuth');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        pendingResetAction = null;
+      };
+      document.getElementById('btnCancelResetAuth').addEventListener('click', closeResetAuth);
+
+      document.getElementById('formResetAuth').addEventListener('submit', async e => {
+        e.preventDefault();
+        const val = document.getElementById('resetAuthPassword').value;
+        if (state.adminHash) {
+          const enteredHash = await hashPassword(val);
+          if (enteredHash !== state.adminHash) {
+            document.getElementById('resetAuthError').textContent = 'Incorrect password.';
+            document.getElementById('resetAuthError').classList.remove('hidden');
+            return;
+          }
+        } else if (val.trim().toUpperCase() !== 'RESET') {
+          document.getElementById('resetAuthError').textContent = 'Please type RESET to confirm.';
+          document.getElementById('resetAuthError').classList.remove('hidden');
+          return;
+        }
+        if (pendingResetAction) pendingResetAction();
+        closeResetAuth();
+        closeSettingsModal();
+      });
+
       document.getElementById('btnResetDemo').addEventListener('click', () => {
-        openConfirm('Reset Demo Data', 'Restore the sample trips and expenses?', () => {
+        openResetAuth('Reset Demo Data', 'Restore the sample trips and expenses.', () => {
+          const preservedAdmin = state.adminHash || null;
           state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          if (preservedAdmin) state.adminHash = preservedAdmin;
           saveState();
           render();
           showToast('Demo data restored');
@@ -2062,7 +2270,17 @@
       });
 
       document.getElementById('btnResetAll').addEventListener('click', () => {
-        openConfirm('Reset All Data', 'Clear all trips, expenses, and members to start completely fresh?', () => {
+        openResetAuth('Clear All Data', 'Remove all trips, expenses, and members to start from scratch.', () => {
+          const preservedAdmin = state.adminHash || null;
+          isSharedView = false;
+          isUnlocked = true;
+          try {
+            if (window.location.hash && window.history && window.history.replaceState) {
+              window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+          } catch (e) {
+            // Ignore history errors
+          }
           state = {
             currency: state.currency || '₹',
             activeTab: 'trips',
@@ -2071,13 +2289,14 @@
             showPerTripTransfers: false,
             expenseFilterTrip: 'ALL',
             expenseSearch: '',
+            adminHash: preservedAdmin,
             people: [],
             trips: [],
             expenses: []
           };
           saveState();
           render();
-          showToast('All data cleared');
+          showToast('All data cleared — ready to start fresh');
         });
       });
     });
