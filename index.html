@@ -171,6 +171,10 @@
           <i data-lucide="share-2" class="h-4 w-4 text-emerald-600"></i>
           <span>Share Link</span>
         </button>
+        <button id="btnHeaderGoogleSignIn" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs sm:text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-100" title="Sign in with Google to sync &amp; edit">
+          <i data-lucide="log-in" class="h-4 w-4 text-indigo-600"></i>
+          <span>Sign In</span>
+        </button>
         <button id="btnOpenSettings" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50" title="Settings &amp; Reset">
           <i data-lucide="settings" class="h-4 w-4 text-slate-600"></i>
           <span class="hidden sm:inline">Settings</span>
@@ -248,6 +252,7 @@
         <button type="button" data-tab="expenses" class="tab-btn tab-inactive shrink-0 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">Expenses</button>
         <button type="button" data-tab="reports" class="tab-btn tab-inactive shrink-0 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">Reports</button>
         <button type="button" data-tab="trips" class="tab-btn tab-inactive shrink-0 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">Trips &amp; People</button>
+        <button id="navTabSettings" type="button" data-tab="settings" class="tab-btn tab-inactive shrink-0 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition">Settings</button>
       </nav>
 
       <div class="flex flex-wrap items-center gap-1.5">
@@ -466,6 +471,173 @@
 
       <div id="reportsContainer" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"></div>
     </section>
+
+    <!-- TAB 5: SETTINGS (Full-Page Responsive Layout) -->
+    <section id="view-settings" class="hidden grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <!-- Left Column: Cloud Sync, Multi-Room Switcher & Google Auth -->
+      <div class="space-y-6">
+        <!-- Free Real-Time Cloud Sync (Firebase RTDB) -->
+        <form id="formCloudSync" class="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Cloud Sync &amp; Rooms</h3>
+              <p class="text-xs text-slate-500">Auto-filled Firebase URL — add &amp; switch multiple Room IDs anytime</p>
+            </div>
+            <span id="cloudSyncStatusText" class="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">Local Only</span>
+          </div>
+          <div class="space-y-2.5">
+            <div>
+              <label for="cloudDbUrl" class="mb-1 block text-xs font-semibold text-slate-700">Firebase Database URL</label>
+              <input id="cloudDbUrl" type="url" placeholder="https://tripsplit-b59f3-default-rtdb.firebaseio.com" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label for="cloudRoomId" class="mb-1 block text-xs font-semibold text-slate-700">Active Room ID</label>
+              <div class="flex flex-wrap gap-2">
+                <input id="cloudRoomId" type="text" placeholder="Room ID (e.g. Trip-2026)" class="min-w-[140px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+                <button type="submit" class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">Connect</button>
+                <button id="btnPullFromCloud" type="button" class="rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50" title="Load existing data from this Firebase room">Pull Data</button>
+                <button id="btnDisconnectCloud" type="button" class="hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">Off</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Saved Rooms (1-Click Switch)</p>
+            <div id="savedRoomsChips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <p id="cloudSyncError" class="hidden text-xs font-medium text-rose-600"></p>
+        </form>
+
+        <!-- Enterprise Firebase Google Auth -->
+        <form id="formFirebaseAuth" class="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Google Sign-In</h3>
+              <p class="text-xs text-slate-500">Stay signed in on this device so only you can write to Firebase</p>
+            </div>
+            <span id="authUserBadge" class="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">Not Signed In</span>
+          </div>
+          <div id="fbConfigFields" class="hidden grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <input id="fbApiKey" type="text" placeholder="Firebase apiKey (one-time)" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:outline-none" />
+            <input id="fbAuthDomain" type="text" placeholder="your-app.firebaseapp.com" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:outline-none" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap gap-2">
+              <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700">
+                <i data-lucide="user-check" class="h-3.5 w-3.5"></i>
+                <span>Sign In with Google</span>
+              </button>
+              <button id="btnFirebaseSignOut" type="button" class="hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">Sign Out</button>
+            </div>
+            <button id="btnToggleFbConfig" type="button" class="text-xs font-medium text-indigo-600 hover:underline">Edit Config</button>
+          </div>
+        </form>
+
+        <!-- Appearance & Theme -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Theme &amp; Accent Color</h3>
+              <p class="text-xs text-slate-500">Customize light/dark mode and accent palette</p>
+            </div>
+            <button id="btnSettingsToggleDark" type="button" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Switch Dark/Light</button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-accent-pick="emerald" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>Emerald</button>
+            <button type="button" data-accent-pick="indigo" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-indigo-600"></span>Indigo</button>
+            <button type="button" data-accent-pick="rose" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-rose-600"></span>Rose</button>
+            <button type="button" data-accent-pick="amber" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-amber-600"></span>Amber</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Workspaces, Bulk Transfer, Backup & Danger Zone -->
+      <div class="space-y-6">
+        <!-- Workspaces & Snapshots -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Workspaces &amp; Snapshots</h3>
+            <p class="text-xs text-slate-500">Manage groups, bulk transfer trips, or save snapshots</p>
+          </div>
+          <form id="formAddWorkspace" class="flex gap-2">
+            <input id="inputWorkspaceName" type="text" placeholder="New workspace (e.g. Office Team)..." class="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none" />
+            <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">Add</button>
+          </form>
+          <div id="workspaceManagerList" class="max-h-40 space-y-1.5 overflow-y-auto"></div>
+
+          <!-- Bulk Transfer Trips to Another Group -->
+          <div id="bulkTransferBox" class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wide text-slate-600">Bulk Transfer Trips to Group</span>
+              <span class="flex gap-1 text-[10px]">
+                <button id="btnBulkSelAll" type="button" class="rounded bg-white px-2 py-0.5 font-semibold text-slate-600 border border-slate-200">All</button>
+                <button id="btnBulkSelNone" type="button" class="rounded bg-white px-2 py-0.5 font-semibold text-slate-600 border border-slate-200">None</button>
+              </span>
+            </div>
+            <div id="bulkTransferTripsList" class="max-h-28 space-y-1 overflow-y-auto text-xs"></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="bulkTransferTargetWs" class="min-w-[120px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none"></select>
+              <button id="btnBulkCopyToGroup" type="button" class="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">Copy</button>
+              <button id="btnBulkMoveToGroup" type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Move</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="btnSaveSnapshot" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <i data-lucide="camera" class="h-3.5 w-3.5"></i>
+              <span>Save Snapshot</span>
+            </button>
+            <button id="btnRunSelfTest" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
+              <i data-lucide="check-square" class="h-3.5 w-3.5"></i>
+              <span>Run Math Tests</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Backup & Restore -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+          <h3 class="text-base font-bold text-slate-900">Backup &amp; Restore</h3>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnBackupJson" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <i data-lucide="download" class="h-3.5 w-3.5"></i>
+              <span>Backup JSON</span>
+            </button>
+            <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+              <span>Restore JSON</span>
+              <input id="inputRestoreJson" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Admin Password & Danger Zone -->
+        <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm space-y-4">
+          <form id="formAdminPassword" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="adminPasswordInput" class="text-xs font-bold uppercase tracking-wide text-slate-700">Reset Protection Password</label>
+              <span id="adminPasswordStatus" class="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Not Set</span>
+            </div>
+            <div class="flex gap-2">
+              <input id="adminPasswordInput" type="password" minlength="3" placeholder="Set new reset password..." class="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none" />
+              <button type="submit" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">Save</button>
+            </div>
+          </form>
+
+          <div class="border-t border-rose-100 pt-3">
+            <p class="mb-2 text-xs font-bold uppercase tracking-wide text-rose-800">Danger Zone (Password Protected)</p>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnResetDemo" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+                <span>Reset Demo</span>
+              </button>
+              <button id="btnResetAll" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700">
+                <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                <span>Clear All Data</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- MODAL: Add / Edit Expense -->
@@ -644,152 +816,7 @@
 
 
 
-  <!-- MODAL: Settings (Password-Protected Reset & Backup) -->
-  <div id="modalSettings" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-    <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-      <div class="mb-4 flex items-center justify-between">
-        <h3 class="text-lg font-bold text-slate-900">Settings &amp; Data</h3>
-        <button id="btnCloseSettingsModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-          <i data-lucide="x" class="h-5 w-5"></i>
-        </button>
-      </div>
 
-      <div class="space-y-5">
-        <!-- Admin Password for Reset -->
-        <form id="formAdminPassword" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-          <div class="mb-2 flex items-center justify-between">
-            <label for="adminPasswordInput" class="text-xs font-bold uppercase tracking-wide text-slate-700">Reset Protection Password</label>
-            <span id="adminPasswordStatus" class="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Not Set</span>
-          </div>
-          <p class="mb-2.5 text-xs text-slate-500">Protect <strong>Reset Demo</strong> and <strong>Clear All Data</strong> with a password so nobody resets data by accident.</p>
-          <div class="flex gap-2">
-            <input id="adminPasswordInput" type="password" minlength="3" placeholder="Set new reset password..." class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none" />
-            <button type="submit" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">Save</button>
-          </div>
-        </form>
-
-        <!-- Appearance & Theme -->
-        <div class="rounded-xl border border-slate-200 p-3.5">
-          <div class="mb-2 flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wide text-slate-700">Theme &amp; Accent Color</span>
-            <button id="btnSettingsToggleDark" type="button" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">Switch Dark/Light</button>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" data-accent-pick="emerald" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>Emerald</button>
-            <button type="button" data-accent-pick="indigo" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-indigo-600"></span>Indigo</button>
-            <button type="button" data-accent-pick="rose" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-rose-600"></span>Rose</button>
-            <button type="button" data-accent-pick="amber" class="accent-pick-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"><span class="h-2.5 w-2.5 rounded-full bg-amber-600"></span>Amber</button>
-          </div>
-        </div>
-
-        <!-- Free Real-Time Cloud Sync (Firebase RTDB) -->
-        <form id="formCloudSync" class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5">
-          <div class="mb-1.5 flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wide text-emerald-900">Free Real-Time Cloud Sync</span>
-            <span id="cloudSyncStatusText" class="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Local Only</span>
-          </div>
-          <p class="mb-2.5 text-[11px] text-slate-600">Use a <strong>free Firebase Realtime Database</strong> (Spark plan, no card) so everyone with the link sees live updates:</p>
-          <div class="space-y-2">
-            <input id="cloudDbUrl" type="url" placeholder="https://your-app-default-rtdb.firebaseio.com" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none" />
-            <div class="flex flex-wrap gap-2">
-              <input id="cloudRoomId" type="text" placeholder="Room ID (e.g. goa-trip-2026)" class="min-w-[140px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none" />
-              <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Connect</button>
-              <button id="btnPullFromCloud" type="button" class="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50" title="Load existing data from this Firebase room">Pull Data</button>
-              <button id="btnDisconnectCloud" type="button" class="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Off</button>
-            </div>
-          </div>
-          <p id="cloudSyncError" class="mt-1.5 hidden text-[11px] font-medium text-rose-600"></p>
-        </form>
-
-        <!-- Workspaces & Snapshots -->
-        <div class="rounded-xl border border-slate-200 p-3.5 space-y-3">
-          <p class="text-xs font-bold uppercase tracking-wide text-slate-700">Workspaces &amp; Snapshots</p>
-          <form id="formAddWorkspace" class="flex gap-2">
-            <input id="inputWorkspaceName" type="text" placeholder="New workspace (e.g. Office Team)..." class="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none" />
-            <button type="submit" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">Add</button>
-          </form>
-          <div id="workspaceManagerList" class="max-h-36 space-y-1.5 overflow-y-auto"></div>
-
-          <!-- Bulk Transfer Trips to Another Group -->
-          <div id="bulkTransferBox" class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold uppercase tracking-wide text-slate-600">Bulk Transfer Trips to Group</span>
-              <span class="flex gap-1 text-[10px]">
-                <button id="btnBulkSelAll" type="button" class="rounded bg-white px-1.5 py-0.5 font-semibold text-slate-600 border border-slate-200">All</button>
-                <button id="btnBulkSelNone" type="button" class="rounded bg-white px-1.5 py-0.5 font-semibold text-slate-600 border border-slate-200">None</button>
-              </span>
-            </div>
-            <div id="bulkTransferTripsList" class="max-h-24 space-y-1 overflow-y-auto text-xs"></div>
-            <div class="flex flex-wrap items-center gap-2">
-              <select id="bulkTransferTargetWs" class="min-w-[120px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 focus:outline-none"></select>
-              <button id="btnBulkCopyToGroup" type="button" class="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50">Copy</button>
-              <button id="btnBulkMoveToGroup" type="button" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">Move</button>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <button id="btnSaveSnapshot" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-              <i data-lucide="camera" class="h-3.5 w-3.5"></i>
-              <span>Save Snapshot</span>
-            </button>
-            <button id="btnRunSelfTest" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
-              <i data-lucide="check-square" class="h-3.5 w-3.5"></i>
-              <span>Run Math Tests</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Enterprise Firebase Google Auth (Optional) -->
-        <form id="formFirebaseAuth" class="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wide text-indigo-900">Firebase Google Auth (Optional)</span>
-            <span id="authUserBadge" class="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Not Signed In</span>
-          </div>
-          <p class="text-[11px] text-slate-600">Lock Firebase writes to your Google account UID using your Firebase Web API Key &amp; Auth Domain.</p>
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <input id="fbApiKey" type="text" placeholder="Firebase apiKey" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none" />
-            <input id="fbAuthDomain" type="text" placeholder="your-app.firebaseapp.com" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none" />
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">Sign In with Google</button>
-            <button id="btnFirebaseSignOut" type="button" class="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Sign Out</button>
-          </div>
-        </form>
-
-        <!-- Backup & Restore -->
-        <div class="rounded-xl border border-slate-200 p-3.5">
-          <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-700">Backup &amp; Restore</p>
-          <div class="flex flex-wrap gap-2">
-            <button id="btnBackupJson" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-              <i data-lucide="download" class="h-3.5 w-3.5"></i>
-              <span>Backup JSON</span>
-            </button>
-            <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-              <i data-lucide="upload" class="h-3.5 w-3.5"></i>
-              <span>Restore JSON</span>
-              <input id="inputRestoreJson" type="file" accept=".json,application/json" class="hidden" />
-            </label>
-          </div>
-        </div>
-
-        <!-- Danger Zone (Protected) -->
-        <div class="rounded-xl border border-rose-200 bg-rose-50/50 p-3.5">
-          <p class="mb-1 text-xs font-bold uppercase tracking-wide text-rose-800">Danger Zone (Password Protected)</p>
-          <p class="mb-3 text-xs text-rose-700">Hidden here to prevent accidental resets.</p>
-          <div class="flex flex-wrap gap-2">
-            <button id="btnResetDemo" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-              <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
-              <span>Reset Demo</span>
-            </button>
-            <button id="btnResetAll" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700">
-              <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
-              <span>Clear All Data</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- MODAL: Password-Protected Reset Confirmation -->
   <div id="modalResetAuth" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
@@ -959,8 +986,125 @@
     let isUnlocked = true;
     let cloudPollTimer = null;
     let cloudEventSource = null;
+    const FB_AUTH_KEY = 'tripsplit_fb_auth_v1';
+    const DEFAULT_FB_AUTH = {
+      apiKey: 'AIzaSyC4J5V5u9P-MeQvCAdoRdrve6BClO9Y4fI',
+      authDomain: 'tripsplit-b59f3.firebaseapp.com'
+    };
+    const DEFAULT_CLOUD_DB_URL = 'https://tripsplit-b59f3-default-rtdb.firebaseio.com';
+    const DEFAULT_CLOUD_ROOM_ID = 'Trip-2026';
+    const OWNER_FIREBASE_UIDS = ['25l40sbqhfQTLdxqB0f2jn1Bhff2'];
     let fbAuthToken = null;
     let fbAuthUser = null;
+    let fbAuthListenerAttached = false;
+
+    function isAuthorizedFirebaseUser(user) {
+      if (!user) return false;
+      const customRaw = (() => { try { return localStorage.getItem(FB_AUTH_KEY); } catch (e) { return null; } })();
+      if (customRaw) {
+        try {
+          const cfg = JSON.parse(customRaw);
+          if (cfg && cfg.apiKey && cfg.apiKey !== DEFAULT_FB_AUTH.apiKey) return true;
+        } catch (e) {}
+      }
+      return OWNER_FIREBASE_UIDS.includes(user.uid);
+    }
+
+    async function discoverFirebaseRooms(dbUrl) {
+      if (!dbUrl || isSharedView) return;
+      try {
+        const cleanUrl = dbUrl.replace(/\/+$/, '');
+        const res = await fetch(`${cleanUrl}/tripsplit.json?shallow=true`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && typeof data === 'object') {
+          const keys = Object.keys(data).filter(Boolean);
+          if (keys.length) {
+            const existing = JSON.parse(localStorage.getItem('tripsplit_rooms_v1') || '[]');
+            const merged = Array.from(new Set([...(Array.isArray(existing) ? existing : []), ...keys]));
+            localStorage.setItem('tripsplit_rooms_v1', JSON.stringify(merged));
+            if (state.activeTab === 'settings') renderSettingsView();
+          }
+        }
+      } catch (e) {}
+    }
+
+    function attachFirebaseAuthListener(apiKey, authDomain) {
+      if (typeof firebase === 'undefined' || !apiKey || !authDomain) return;
+      try {
+        if (!firebase.apps.length) firebase.initializeApp({ apiKey, authDomain });
+        if (fbAuthListenerAttached) return;
+        fbAuthListenerAttached = true;
+        firebase.auth().onIdTokenChanged(async user => {
+          if (user) {
+            if (!isAuthorizedFirebaseUser(user)) {
+              fbAuthUser = null;
+              fbAuthToken = null;
+              try { await firebase.auth().signOut(); } catch (e) {}
+              showToast('Unauthorized Google account — owner account required');
+              return;
+            }
+            fbAuthUser = user;
+            fbAuthToken = await user.getIdToken();
+            const badge = document.getElementById('authUserBadge');
+            const outBtn = document.getElementById('btnFirebaseSignOut');
+            if (badge) {
+              badge.textContent = user.email || 'Signed In';
+              badge.className = 'rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800';
+            }
+            if (outBtn) outBtn.classList.remove('hidden');
+            const hdrSignIn = document.getElementById('btnHeaderGoogleSignIn');
+            if (hdrSignIn) {
+              hdrSignIn.classList.add('hidden');
+              hdrSignIn.classList.remove('inline-flex');
+              hdrSignIn.style.display = 'none';
+            }
+            if (!isSharedView && !getCloudEndpoint()) {
+              state.cloudSync = {
+                dbUrl: DEFAULT_CLOUD_DB_URL,
+                roomId: DEFAULT_CLOUD_ROOM_ID
+              };
+            }
+            if (!isSharedView && state.cloudSync && state.cloudSync.roomId) {
+              try {
+                const rooms = JSON.parse(localStorage.getItem('tripsplit_rooms_v1') || '[]');
+                if (Array.isArray(rooms) && !rooms.includes(state.cloudSync.roomId)) {
+                  rooms.push(state.cloudSync.roomId);
+                  localStorage.setItem('tripsplit_rooms_v1', JSON.stringify(rooms));
+                }
+              } catch (e) {}
+              discoverFirebaseRooms(state.cloudSync.dbUrl || DEFAULT_CLOUD_DB_URL);
+            }
+            startCloudPolling();
+          } else {
+            fbAuthUser = null;
+            fbAuthToken = null;
+            const hdrSignIn = document.getElementById('btnHeaderGoogleSignIn');
+            if (hdrSignIn && !isSharedView) {
+              hdrSignIn.classList.remove('hidden');
+              hdrSignIn.classList.add('inline-flex');
+              hdrSignIn.style.display = '';
+            }
+          }
+        });
+      } catch (e) {}
+    }
+
+    function initSavedFirebaseAuth() {
+      try {
+        const raw = localStorage.getItem(FB_AUTH_KEY);
+        if (raw) {
+          const cfg = JSON.parse(raw);
+          if (cfg && cfg.apiKey && cfg.authDomain) {
+            attachFirebaseAuthListener(cfg.apiKey, cfg.authDomain);
+            return;
+          }
+        }
+      } catch (e) {}
+      if (!isSharedView) {
+        attachFirebaseAuthListener(DEFAULT_FB_AUTH.apiKey, DEFAULT_FB_AUTH.authDomain);
+      }
+    }
 
     function applyTheme(dark, accent) {
       const root = document.documentElement;
@@ -1717,9 +1861,28 @@
         banner.classList.remove('flex');
       }
 
+      const hdrSignInBtn = document.getElementById('btnHeaderGoogleSignIn');
+      if (hdrSignInBtn) {
+        const hideHdrSignIn = isSharedView || Boolean(fbAuthUser);
+        hdrSignInBtn.classList.toggle('hidden', hideHdrSignIn);
+        hdrSignInBtn.classList.toggle('inline-flex', !hideHdrSignIn);
+        hdrSignInBtn.style.display = hideHdrSignIn ? 'none' : '';
+      }
       const settingsBtn = document.getElementById('btnOpenSettings');
       if (settingsBtn) {
         settingsBtn.classList.toggle('hidden', isSharedView);
+        settingsBtn.classList.toggle('inline-flex', !isSharedView);
+        settingsBtn.style.display = isSharedView ? 'none' : '';
+      }
+      const settingsTab = document.getElementById('navTabSettings');
+      if (settingsTab) {
+        settingsTab.classList.toggle('hidden', isSharedView);
+        settingsTab.style.display = isSharedView ? 'none' : '';
+      }
+      const settingsView = document.getElementById('view-settings');
+      if (settingsView && isSharedView) {
+        settingsView.classList.add('hidden');
+        settingsView.style.display = 'none';
       }
 
 
@@ -1785,6 +1948,8 @@
         renderReportsView(activeExpenses, totalSpend, balances, transfers, perTripResults);
       } else if (state.activeTab === 'trips') {
         renderManageTripsAndPeople();
+      } else if (state.activeTab === 'settings') {
+        renderSettingsView();
       }
 
       if (window.lucide) {
@@ -3034,12 +3199,66 @@
       }
     }
 
+    function renderSettingsView() {
+      const dbInput = document.getElementById('cloudDbUrl');
+      const roomInput = document.getElementById('cloudRoomId');
+      if (dbInput && !dbInput.value && state.cloudSync && state.cloudSync.dbUrl) {
+        dbInput.value = state.cloudSync.dbUrl;
+      }
+      if (roomInput && !roomInput.value && state.cloudSync && state.cloudSync.roomId) {
+        roomInput.value = state.cloudSync.roomId;
+      }
+
+      // Render Saved Room IDs chips (only from connected/saved rooms, never pre-filled for visitors)
+      const roomsBox = document.getElementById('savedRoomsChips');
+      if (roomsBox) {
+        let rooms = [];
+        try {
+          rooms = JSON.parse(localStorage.getItem('tripsplit_rooms_v1') || '[]');
+        } catch (e) {}
+        if (!Array.isArray(rooms)) rooms = [];
+        if (state.cloudSync && state.cloudSync.roomId && !rooms.includes(state.cloudSync.roomId)) {
+          rooms.push(state.cloudSync.roomId);
+        }
+        const activeRoom = (state.cloudSync && state.cloudSync.roomId) || '';
+        roomsBox.innerHTML = rooms.length
+          ? rooms.map(r => `
+              <button type="button" data-pick-room="${escapeHtml(r)}" class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                r === activeRoom ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }">
+                <span>${escapeHtml(r)}</span>
+              </button>
+            `).join('')
+          : '<span class="text-[11px] text-slate-400">No saved rooms yet. Connect a Room ID above to save it here.</span>';
+      }
+
+      try {
+        const fbRaw = localStorage.getItem(FB_AUTH_KEY);
+        if (fbRaw) {
+          const cfg = JSON.parse(fbRaw);
+          document.getElementById('fbApiKey').value = cfg.apiKey || '';
+          document.getElementById('fbAuthDomain').value = cfg.authDomain || '';
+          if (cfg.apiKey) document.getElementById('fbConfigFields').classList.add('hidden');
+        }
+      } catch (e) {}
+
+      renderWorkspaceManager();
+    }
+
     function syncActiveTab() {
-      const views = ['settlement', 'expenses', 'reports', 'trips'];
+      if (isSharedView && state.activeTab === 'settings') {
+        state.activeTab = 'settlement';
+      }
+      const views = ['settlement', 'expenses', 'reports', 'trips', 'settings'];
       views.forEach(v => {
         const el = document.getElementById(`view-${v}`);
-        if (v === state.activeTab) {
+        if (!el) return;
+        if (v === 'settings' && isSharedView) {
+          el.classList.add('hidden');
+          el.style.display = 'none';
+        } else if (v === state.activeTab) {
           el.classList.remove('hidden');
+          el.style.display = '';
         } else {
           el.classList.add('hidden');
         }
@@ -3585,6 +3804,7 @@
     // Event Listeners
     document.addEventListener('DOMContentLoaded', () => {
       loadTheme();
+      initSavedFirebaseAuth();
       render();
       startCloudPolling();
       // Register dynamic PWA manifest for mobile Add to Home Screen
@@ -3622,6 +3842,7 @@
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
+          if (isSharedView && btn.dataset.tab === 'settings') return;
           state.activeTab = btn.dataset.tab;
           saveState();
           render();
@@ -4232,27 +4453,58 @@
         });
       });
 
-      document.getElementById('formFirebaseAuth').addEventListener('submit', async e => {
-        e.preventDefault();
-        const apiKey = document.getElementById('fbApiKey').value.trim();
-        const authDomain = document.getElementById('fbAuthDomain').value.trim();
+      async function triggerGoogleSignIn() {
+        const customKey = document.getElementById('fbApiKey').value.trim();
+        const customDomain = document.getElementById('fbAuthDomain').value.trim();
+        const apiKey = customKey || DEFAULT_FB_AUTH.apiKey;
+        const authDomain = customDomain || DEFAULT_FB_AUTH.authDomain;
         if (!apiKey || !authDomain || typeof firebase === 'undefined') {
-          showToast('Enter Firebase apiKey & authDomain');
+          showToast('Firebase Auth not ready');
           return;
         }
         try {
-          if (!firebase.apps.length) firebase.initializeApp({ apiKey, authDomain });
+          if (customKey && customDomain) {
+            try {
+              localStorage.setItem(FB_AUTH_KEY, JSON.stringify({ apiKey: customKey, authDomain: customDomain }));
+            } catch (stErr) {}
+          }
+          attachFirebaseAuthListener(apiKey, authDomain);
           const provider = new firebase.auth.GoogleAuthProvider();
           const cred = await firebase.auth().signInWithPopup(provider);
+          if (!isAuthorizedFirebaseUser(cred.user)) {
+            try { await firebase.auth().signOut(); } catch (e) {}
+            fbAuthUser = null;
+            fbAuthToken = null;
+            showToast('Unauthorized Google account — owner account required');
+            return;
+          }
           fbAuthUser = cred.user;
           fbAuthToken = await cred.user.getIdToken();
-          document.getElementById('authUserBadge').textContent = fbAuthUser.email || 'Signed In';
-          document.getElementById('btnFirebaseSignOut').classList.remove('hidden');
-          showToast('Signed in with Google');
+          const badge = document.getElementById('authUserBadge');
+          if (badge) {
+            badge.textContent = fbAuthUser.email || 'Signed In';
+            badge.className = 'rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800';
+          }
+          const outBtn = document.getElementById('btnFirebaseSignOut');
+          if (outBtn) outBtn.classList.remove('hidden');
+          if (!isSharedView && !getCloudEndpoint()) {
+            state.cloudSync = { dbUrl: DEFAULT_CLOUD_DB_URL, roomId: DEFAULT_CLOUD_ROOM_ID };
+          }
+          if (!isSharedView && state.cloudSync) {
+            discoverFirebaseRooms(state.cloudSync.dbUrl || DEFAULT_CLOUD_DB_URL);
+          }
+          showToast('Signed in & connected to Cloud');
           startCloudPolling();
+          render();
         } catch (err) {
-          showToast('Google Sign-In cancelled or config invalid');
+          showToast('Google Sign-In cancelled or blocked');
         }
+      }
+
+      document.getElementById('btnHeaderGoogleSignIn').addEventListener('click', triggerGoogleSignIn);
+      document.getElementById('formFirebaseAuth').addEventListener('submit', async e => {
+        e.preventDefault();
+        await triggerGoogleSignIn();
       });
 
       document.getElementById('btnFirebaseSignOut').addEventListener('click', async () => {
@@ -4593,25 +4845,34 @@
 
 
 
-      // Settings Modal
-      const closeSettingsModal = () => {
-        const m = document.getElementById('modalSettings');
-        m.classList.add('hidden');
-        m.classList.remove('flex');
-      };
+      const closeSettingsModal = () => {};
       document.getElementById('cloudSyncBadge').addEventListener('click', () => {
         pullFromCloud(false);
       });
 
       document.getElementById('btnOpenSettings').addEventListener('click', () => {
-        document.getElementById('adminPasswordInput').value = '';
-        document.getElementById('cloudDbUrl').value = (state.cloudSync && state.cloudSync.dbUrl) || '';
-        document.getElementById('cloudRoomId').value = (state.cloudSync && state.cloudSync.roomId) || '';
-        document.getElementById('cloudSyncError').classList.add('hidden');
-        renderWorkspaceManager();
-        const m = document.getElementById('modalSettings');
-        m.classList.remove('hidden');
-        m.classList.add('flex');
+        if (isSharedView) return;
+        state.activeTab = 'settings';
+        render();
+      });
+
+      document.getElementById('btnToggleFbConfig').addEventListener('click', () => {
+        document.getElementById('fbConfigFields').classList.toggle('hidden');
+      });
+
+      document.getElementById('savedRoomsChips').addEventListener('click', async e => {
+        const btn = e.target.closest('[data-pick-room]');
+        if (!btn) return;
+        const roomId = btn.dataset.pickRoom;
+        const dbUrl = (document.getElementById('cloudDbUrl').value.trim().replace(/\/+$/, '')) || 'https://tripsplit-b59f3-default-rtdb.firebaseio.com';
+        document.getElementById('cloudRoomId').value = roomId;
+        state.cloudSync = { dbUrl, roomId };
+        const ok = await pullFromCloud(false, true);
+        if (!ok) {
+          await pushToCloud();
+        }
+        startCloudPolling();
+        render();
       });
 
       document.getElementById('formCloudSync').addEventListener('submit', async e => {
@@ -4625,6 +4886,13 @@
           return;
         }
         errEl.classList.add('hidden');
+        try {
+          const rooms = JSON.parse(localStorage.getItem('tripsplit_rooms_v1') || '[]');
+          if (Array.isArray(rooms) && !rooms.includes(roomId)) {
+            rooms.push(roomId);
+            localStorage.setItem('tripsplit_rooms_v1', JSON.stringify(rooms));
+          }
+        } catch (e) {}
         state.cloudSync = { dbUrl, roomId };
         const endpoint = getCloudEndpoint();
         let pulledExisting = false;
@@ -4710,7 +4978,7 @@
         render();
         showToast('Cloud sync disconnected');
       });
-      document.getElementById('btnCloseSettingsModal').addEventListener('click', closeSettingsModal);
+
 
       document.getElementById('formAdminPassword').addEventListener('submit', async e => {
         e.preventDefault();
@@ -4780,6 +5048,14 @@
           render();
           showToast('Demo data restored');
         });
+      });
+
+      window.addEventListener('hashchange', () => {
+        state = loadState();
+        render();
+        if (getCloudEndpoint()) {
+          pullFromCloud(false, true);
+        }
       });
 
       document.getElementById('btnResetAll').addEventListener('click', () => {
