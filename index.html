@@ -708,6 +708,25 @@
             <input id="inputWorkspaceName" type="text" placeholder="New workspace (e.g. Office Team)..." class="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none" />
             <button type="submit" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">Add</button>
           </form>
+          <div id="workspaceManagerList" class="max-h-36 space-y-1.5 overflow-y-auto"></div>
+
+          <!-- Bulk Transfer Trips to Another Group -->
+          <div id="bulkTransferBox" class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wide text-slate-600">Bulk Transfer Trips to Group</span>
+              <span class="flex gap-1 text-[10px]">
+                <button id="btnBulkSelAll" type="button" class="rounded bg-white px-1.5 py-0.5 font-semibold text-slate-600 border border-slate-200">All</button>
+                <button id="btnBulkSelNone" type="button" class="rounded bg-white px-1.5 py-0.5 font-semibold text-slate-600 border border-slate-200">None</button>
+              </span>
+            </div>
+            <div id="bulkTransferTripsList" class="max-h-24 space-y-1 overflow-y-auto text-xs"></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="bulkTransferTargetWs" class="min-w-[120px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 focus:outline-none"></select>
+              <button id="btnBulkCopyToGroup" type="button" class="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50">Copy</button>
+              <button id="btnBulkMoveToGroup" type="button" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">Move</button>
+            </div>
+          </div>
+
           <div class="flex flex-wrap gap-2">
             <button id="btnSaveSnapshot" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
               <i data-lucide="camera" class="h-3.5 w-3.5"></i>
@@ -811,6 +830,27 @@
           <span>Send on WhatsApp</span>
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Rename Workspace / Snapshot -->
+  <div id="modalRenameItem" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 id="renameItemTitle" class="text-base font-bold text-slate-900">Rename</h3>
+        <button id="btnCloseRenameItem" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <form id="formRenameItem" class="space-y-4">
+        <input type="hidden" id="renameItemType" value="" />
+        <input type="hidden" id="renameItemId" value="" />
+        <input id="renameItemInput" type="text" required class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+        <div class="flex justify-end gap-2">
+          <button id="btnCancelRenameItem" type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Save</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -961,6 +1001,60 @@
     let hidePaidTransfers = false;
     let expenseSort = 'newest';
     let selectedTripColor = TRIP_COLORS[0];
+    let expandedSnapshotId = null;
+
+    function renderWorkspaceManager() {
+      const wsList = Array.isArray(state.workspaces) && state.workspaces.length ? state.workspaces : [{ id: 'default', name: 'Default Group' }];
+      const activeWs = state.activeWorkspaceId || 'default';
+      const vault = state.workspaceVault || {};
+
+      const listEl = document.getElementById('workspaceManagerList');
+      if (listEl) {
+        listEl.innerHTML = wsList.map(w => {
+          const isCur = w.id === activeWs;
+          const data = isCur ? state : (vault[w.id] || { trips: [], expenses: [], people: [] });
+          const tCount = (data.trips || []).length;
+          const eCount = (data.expenses || []).length;
+          return `
+            <div class="flex items-center justify-between gap-2 rounded-lg border ${isCur ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-white'} px-2.5 py-1.5 text-xs">
+              <div class="min-w-0">
+                <span class="font-semibold text-slate-900">${escapeHtml(w.name)}</span>
+                <span class="ml-1.5 text-[10px] text-slate-500">${tCount} trips · ${eCount} exp</span>
+              </div>
+              <div class="flex shrink-0 items-center gap-1">
+                ${isCur ? '<span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">Active</span>' : `<button type="button" data-switch-ws="${escapeHtml(w.id)}" class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100">Open</button>`}
+                <button type="button" data-rename-ws="${escapeHtml(w.id)}" class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Rename Group"><i data-lucide="pencil" class="h-3 w-3"></i></button>
+                ${w.id !== 'default' ? `<button type="button" data-delete-ws="${escapeHtml(w.id)}" class="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Delete Group"><i data-lucide="trash-2" class="h-3 w-3"></i></button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const targetSel = document.getElementById('bulkTransferTargetWs');
+      const otherWs = wsList.filter(w => w.id !== activeWs);
+      if (targetSel) {
+        targetSel.innerHTML = otherWs.length
+          ? otherWs.map(w => `<option value="${escapeHtml(w.id)}">To: ${escapeHtml(w.name)}</option>`).join('')
+          : '<option value="">Create another group first</option>';
+      }
+
+      const tripsBox = document.getElementById('bulkTransferTripsList');
+      if (tripsBox) {
+        tripsBox.innerHTML = state.trips.length
+          ? state.trips.map(t => `
+              <label class="flex cursor-pointer items-center justify-between rounded bg-white px-2 py-1 border border-slate-100">
+                <span class="flex items-center gap-1.5">
+                  <input type="checkbox" class="bulk-trip-check h-3.5 w-3.5 rounded border-slate-300 text-emerald-600" value="${escapeHtml(t.id)}" />
+                  <span class="font-medium text-slate-800">${escapeHtml(t.name)}</span>
+                </span>
+                <span class="text-[10px] text-slate-400">${state.expenses.filter(e => e.tripId === t.id).length} exp</span>
+              </label>
+            `).join('')
+          : '<p class="text-[11px] text-slate-400">No trips in current group.</p>';
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
 
     function evalMathAmount(raw) {
       const cleaned = String(raw || '').replace(/[^0-9.+\-*/()\s]/g, '').trim();
@@ -2832,15 +2926,35 @@
       } else if (activeReportType === 'audit') {
         const logs = Array.isArray(state.auditLog) ? state.auditLog : [];
         const snaps = Array.isArray(state.snapshots) ? state.snapshots : [];
-        const snapRows = snaps.map(sn => `
-          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-            <div>
-              <p class="font-semibold text-slate-900">${escapeHtml(sn.label)}</p>
-              <p class="text-[11px] text-slate-500">${escapeHtml(sn.ts)} · ${(sn.data && sn.data.trips ? sn.data.trips.length : 0)} trips, ${(sn.data && sn.data.expenses ? sn.data.expenses.length : 0)} expenses</p>
+        const snapRows = snaps.map(sn => {
+          const isExp = expandedSnapshotId === sn.id;
+          const sTrips = (sn.data && sn.data.trips) || [];
+          const sExps = (sn.data && sn.data.expenses) || [];
+          const sPeople = (sn.data && sn.data.people) || [];
+          const sTotal = sExps.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+          return `
+            <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p class="font-semibold text-slate-900">${escapeHtml(sn.label)}</p>
+                  <p class="text-[11px] text-slate-500">${escapeHtml(sn.ts)} · ${sTrips.length} trips, ${sExps.length} expenses · ${formatMoney(sTotal)}</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" data-view-snapshot="${escapeHtml(sn.id)}" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">${isExp ? 'Hide' : 'View'}</button>
+                  ${isReadOnly() ? '' : `
+                  <button type="button" data-rename-snapshot="${escapeHtml(sn.id)}" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">Edit</button>
+                  <button type="button" data-restore-snapshot="${escapeHtml(sn.id)}" class="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800">Rollback</button>
+                  <button type="button" data-delete-snapshot="${escapeHtml(sn.id)}" class="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100">Delete</button>`}
+                </div>
+              </div>
+              ${isExp ? `
+                <div class="mt-2.5 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] space-y-1">
+                  <p><strong>Members (${sPeople.length}):</strong> ${sPeople.map(p => escapeHtml(p.name)).join(', ') || 'None'}</p>
+                  <p><strong>Trips (${sTrips.length}):</strong> ${sTrips.map(t => `${escapeHtml(t.name)} (${formatMoney(sExps.filter(e => e.tripId === t.id).reduce((a, b) => a + (Number(b.amount) || 0), 0))})`).join(', ') || 'None'}</p>
+                </div>` : ''}
             </div>
-            ${isReadOnly() ? '' : `<button type="button" data-restore-snapshot="${escapeHtml(sn.id)}" class="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800">Rollback</button>`}
-          </div>
-        `).join('');
+          `;
+        }).join('');
         const logRows = logs.map(l => `
           <tr class="border-t border-slate-100 text-xs">
             <td class="py-2 pr-2 text-[11px] text-slate-500 whitespace-nowrap">${escapeHtml(l.ts)}</td>
@@ -3876,6 +3990,165 @@
         showToast('Switched workspace');
       });
 
+      const closeRenameItem = () => {
+        const m = document.getElementById('modalRenameItem');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+      document.getElementById('btnCloseRenameItem').addEventListener('click', closeRenameItem);
+      document.getElementById('btnCancelRenameItem').addEventListener('click', closeRenameItem);
+      document.getElementById('formRenameItem').addEventListener('submit', e => {
+        e.preventDefault();
+        const type = document.getElementById('renameItemType').value;
+        const id = document.getElementById('renameItemId').value;
+        const newName = document.getElementById('renameItemInput').value.trim();
+        if (!newName) return;
+        if (type === 'workspace') {
+          const w = (state.workspaces || []).find(item => item.id === id);
+          if (w) w.name = newName;
+          saveState();
+          render();
+          renderWorkspaceManager();
+          showToast(`Group renamed to "${newName}"`);
+        } else if (type === 'snapshot') {
+          const sn = (state.snapshots || []).find(item => item.id === id);
+          if (sn) sn.label = newName;
+          saveState();
+          render();
+          showToast('Snapshot renamed');
+        }
+        closeRenameItem();
+      });
+
+      const switchToWorkspace = targetId => {
+        if (!Array.isArray(state.workspaces)) state.workspaces = [{ id: 'default', name: 'Default Group' }];
+        const currentId = state.activeWorkspaceId || 'default';
+        if (currentId === targetId) return;
+        if (!state.workspaceVault) state.workspaceVault = {};
+        state.workspaceVault[currentId] = {
+          people: state.people || [],
+          trips: state.trips || [],
+          expenses: state.expenses || [],
+          selectedTripIds: state.selectedTripIds || [],
+          settledTransfers: state.settledTransfers || {}
+        };
+        const nextData = state.workspaceVault[targetId] || { people: [], trips: [], expenses: [], selectedTripIds: [], settledTransfers: {} };
+        state.activeWorkspaceId = targetId;
+        state.people = nextData.people;
+        state.trips = nextData.trips;
+        state.expenses = nextData.expenses;
+        state.selectedTripIds = nextData.selectedTripIds;
+        state.settledTransfers = nextData.settledTransfers;
+        saveState();
+        render();
+        renderWorkspaceManager();
+        showToast('Switched group');
+      };
+
+      document.getElementById('workspaceManagerList').addEventListener('click', e => {
+        const sw = e.target.closest('[data-switch-ws]');
+        if (sw) {
+          switchToWorkspace(sw.dataset.switchWs);
+          return;
+        }
+        const ren = e.target.closest('[data-rename-ws]');
+        if (ren) {
+          const w = (state.workspaces || [{ id: 'default', name: 'Default Group' }]).find(item => item.id === ren.dataset.renameWs);
+          if (w) {
+            document.getElementById('renameItemTitle').textContent = 'Rename Group';
+            document.getElementById('renameItemType').value = 'workspace';
+            document.getElementById('renameItemId').value = w.id;
+            document.getElementById('renameItemInput').value = w.name;
+            const m = document.getElementById('modalRenameItem');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+          }
+          return;
+        }
+        const del = e.target.closest('[data-delete-ws]');
+        if (del) {
+          const wid = del.dataset.deleteWs;
+          if (wid === 'default') return;
+          openConfirm('Delete Group', 'Delete this group and its trips/expenses?', () => {
+            if ((state.activeWorkspaceId || 'default') === wid) {
+              switchToWorkspace('default');
+            }
+            state.workspaces = (state.workspaces || []).filter(w => w.id !== wid);
+            if (state.workspaceVault) delete state.workspaceVault[wid];
+            saveState();
+            render();
+            renderWorkspaceManager();
+            showToast('Group deleted');
+          });
+        }
+      });
+
+      document.getElementById('btnBulkSelAll').addEventListener('click', () => {
+        document.querySelectorAll('.bulk-trip-check').forEach(cb => { cb.checked = true; });
+      });
+      document.getElementById('btnBulkSelNone').addEventListener('click', () => {
+        document.querySelectorAll('.bulk-trip-check').forEach(cb => { cb.checked = false; });
+      });
+
+      const runBulkTransfer = moveMode => {
+        const targetId = document.getElementById('bulkTransferTargetWs').value;
+        const selectedIds = Array.from(document.querySelectorAll('.bulk-trip-check:checked')).map(cb => cb.value);
+        if (!targetId) {
+          showToast('Create another group first');
+          return;
+        }
+        if (selectedIds.length === 0) {
+          showToast('Select at least one trip to transfer');
+          return;
+        }
+        if (!state.workspaceVault) state.workspaceVault = {};
+        if (!state.workspaceVault[targetId]) {
+          state.workspaceVault[targetId] = { people: [], trips: [], expenses: [], selectedTripIds: [], settledTransfers: {} };
+        }
+        const target = state.workspaceVault[targetId];
+        const targetTripIds = new Set((target.trips || []).map(t => t.id));
+        const targetPeopleIds = new Set((target.people || []).map(p => p.id));
+
+        selectedIds.forEach(tid => {
+          const tripObj = getTrip(tid);
+          if (tripObj && !targetTripIds.has(tid)) {
+            target.trips.push(JSON.parse(JSON.stringify(tripObj)));
+            target.selectedTripIds.push(tid);
+          }
+          const tripExps = state.expenses.filter(ex => ex.tripId === tid);
+          tripExps.forEach(ex => {
+            if (!target.expenses.some(te => te.id === ex.id)) {
+              target.expenses.push(JSON.parse(JSON.stringify(ex)));
+            }
+            const involvedIds = [...Object.keys(getExpensePayers(ex)), ...Object.keys(ex.splits || {})];
+            involvedIds.forEach(pid => {
+              if (!targetPeopleIds.has(pid)) {
+                const pObj = state.people.find(p => p.id === pid);
+                if (pObj) {
+                  target.people.push(JSON.parse(JSON.stringify(pObj)));
+                  targetPeopleIds.add(pid);
+                }
+              }
+            });
+          });
+        });
+
+        if (moveMode) {
+          state.trips = state.trips.filter(t => !selectedIds.includes(t.id));
+          state.selectedTripIds = state.selectedTripIds.filter(id => !selectedIds.includes(id));
+          state.expenses = state.expenses.filter(ex => !selectedIds.includes(ex.tripId));
+        }
+
+        logAudit(moveMode ? 'Bulk Moved Trips' : 'Bulk Copied Trips', `${selectedIds.length} trip(s) -> group`);
+        saveState();
+        render();
+        renderWorkspaceManager();
+        showToast(`${selectedIds.length} trip(s) ${moveMode ? 'moved' : 'copied'} to group`);
+      };
+
+      document.getElementById('btnBulkCopyToGroup').addEventListener('click', () => runBulkTransfer(false));
+      document.getElementById('btnBulkMoveToGroup').addEventListener('click', () => runBulkTransfer(true));
+
       document.getElementById('formAddWorkspace').addEventListener('submit', e => {
         e.preventDefault();
         const inp = document.getElementById('inputWorkspaceName');
@@ -3887,6 +4160,7 @@
         inp.value = '';
         saveState();
         render();
+        renderWorkspaceManager();
         showToast(`Workspace "${name}" added`);
       });
 
@@ -3908,6 +4182,38 @@
       });
 
       document.getElementById('reportsContainer').addEventListener('click', e => {
+        const viewBtn = e.target.closest('[data-view-snapshot]');
+        if (viewBtn) {
+          const sid = viewBtn.dataset.viewSnapshot;
+          expandedSnapshotId = expandedSnapshotId === sid ? null : sid;
+          render();
+          return;
+        }
+        const renSnapBtn = e.target.closest('[data-rename-snapshot]');
+        if (renSnapBtn) {
+          const sn = (state.snapshots || []).find(item => item.id === renSnapBtn.dataset.renameSnapshot);
+          if (sn) {
+            document.getElementById('renameItemTitle').textContent = 'Rename Snapshot';
+            document.getElementById('renameItemType').value = 'snapshot';
+            document.getElementById('renameItemId').value = sn.id;
+            document.getElementById('renameItemInput').value = sn.label;
+            const m = document.getElementById('modalRenameItem');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+          }
+          return;
+        }
+        const delSnapBtn = e.target.closest('[data-delete-snapshot]');
+        if (delSnapBtn) {
+          const sid = delSnapBtn.dataset.deleteSnapshot;
+          openConfirm('Delete Snapshot', 'Remove this saved snapshot?', () => {
+            state.snapshots = (state.snapshots || []).filter(item => item.id !== sid);
+            saveState();
+            render();
+            showToast('Snapshot deleted');
+          });
+          return;
+        }
         const snapBtn = e.target.closest('[data-restore-snapshot]');
         if (!snapBtn) return;
         const sn = (state.snapshots || []).find(item => item.id === snapBtn.dataset.restoreSnapshot);
@@ -4302,6 +4608,7 @@
         document.getElementById('cloudDbUrl').value = (state.cloudSync && state.cloudSync.dbUrl) || '';
         document.getElementById('cloudRoomId').value = (state.cloudSync && state.cloudSync.roomId) || '';
         document.getElementById('cloudSyncError').classList.add('hidden');
+        renderWorkspaceManager();
         const m = document.getElementById('modalSettings');
         m.classList.remove('hidden');
         m.classList.add('flex');
