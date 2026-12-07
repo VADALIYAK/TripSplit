@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>TripSplit — Multi-Trip Bill Splitter &amp; Combined Settlement</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,6 +16,8 @@
   <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
   <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
   <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -115,6 +119,22 @@
     html[data-accent="rose"] .hover\:bg-emerald-700:hover { background-color: #be123c !important; }
     html[data-accent="amber"] .bg-emerald-600 { background-color: #d97706 !important; }
     html[data-accent="amber"] .hover\:bg-emerald-700:hover { background-color: #b45309 !important; }
+    @media print {
+      header, nav, #tripChipsContainer, #btnSelectAllTrips, #btnOpenAddTrip,
+      #btnCopySummary, #btnWhatsAppShare, #btnExportPdf, #btnExportCsv,
+      #viewOnlyBanner, #sharedEditBanner, #myViewBanner,
+      [data-toggle-settled], [data-toggle-detail], [data-report-action],
+      .settlement-view-btn, #btnToggleTripTransfers, #toast, .fixed {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .shadow-sm {
+        box-shadow: none !important;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -132,6 +152,10 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <label for="workspaceSelect" class="sr-only">Workspace</label>
+        <select id="workspaceSelect" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold text-slate-700 focus:border-emerald-500 focus:outline-none" title="Switch Workspace">
+          <option value="default">Default Group</option>
+        </select>
         <label for="myViewSelect" class="sr-only">Personal My View Filter</label>
         <select id="myViewSelect" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 focus:border-emerald-500 focus:outline-none" title="Filter to see only your expenses and settlements">
           <option value="ALL">View: All Members</option>
@@ -143,8 +167,8 @@
         <button id="btnToggleTheme" type="button" class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 shadow-sm transition hover:bg-slate-50" title="Toggle Dark Mode">
           <i id="themeIcon" data-lucide="moon" class="h-4 w-4"></i>
         </button>
-        <button id="btnShareLink" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
-          <i data-lucide="lock" class="h-4 w-4 text-amber-600"></i>
+        <button id="btnShareLink" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50" title="Copy read-only share link">
+          <i data-lucide="share-2" class="h-4 w-4 text-emerald-600"></i>
           <span>Share Link</span>
         </button>
         <button id="btnOpenSettings" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50" title="Settings &amp; Reset">
@@ -161,33 +185,11 @@
 
   <!-- Main Content -->
   <main class="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
-    <!-- View-Only Password Lock Banner -->
+    <!-- View-Only Banner (Strictly Read-Only Shared Link) -->
     <div id="viewOnlyBanner" class="mb-5 hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-sm">
       <div class="flex items-center gap-2.5">
-        <i data-lucide="shield-alert" class="h-5 w-5 shrink-0 text-amber-600"></i>
-        <span><strong>View-Only Mode:</strong> This shared link is password-protected. You can view and export results, but editing requires the password.</span>
-      </div>
-      <button id="btnOpenUnlock" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-amber-700">
-        <i data-lucide="unlock" class="h-3.5 w-3.5"></i>
-        <span>Unlock to Edit</span>
-      </button>
-    </div>
-
-    <!-- Shared Link Unlocked Sync Banner -->
-    <div id="sharedEditBanner" class="mb-5 hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900 shadow-sm">
-      <div class="flex items-center gap-2.5">
-        <i data-lucide="refresh-cw" class="h-4 w-4 shrink-0 text-indigo-600"></i>
-        <span><strong>Shared Link Unlocked:</strong> Changes stay in this browser until you copy an updated link back or save them to your device.</span>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="btnCopyUpdatedLink" type="button" class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">
-          <i data-lucide="link" class="h-3.5 w-3.5"></i>
-          <span>Copy Updated Link</span>
-        </button>
-        <button id="btnSaveSharedToLocal" type="button" class="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100">
-          <i data-lucide="save" class="h-3.5 w-3.5"></i>
-          <span>Save to My Data</span>
-        </button>
+        <i data-lucide="eye" class="h-5 w-5 shrink-0 text-amber-600"></i>
+        <span><strong>View-Only Mode:</strong> This is a shared read-only link. You can filter trips, view reports, and export, but data cannot be edited.</span>
       </div>
     </div>
     <!-- Personal My View Summary Banner -->
@@ -228,6 +230,7 @@
           <p class="text-xs text-slate-500">Toggle trips on/off to combine their expenses into one final settlement.</p>
         </div>
         <div class="flex items-center gap-2">
+          <button id="btnToggleShowArchived" type="button" class="hidden rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">Show Archived (0)</button>
           <button id="btnSelectAllTrips" type="button" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">Select All</button>
           <button id="btnOpenAddTrip" type="button" class="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
             <i data-lucide="map-pin-plus" class="h-3.5 w-3.5"></i>
@@ -285,6 +288,7 @@
                   <button type="button" data-settlement-view="person" class="settlement-view-btn rounded-md px-2.5 py-1 font-medium text-slate-600">By Person</button>
                   <button type="button" data-settlement-view="report" class="settlement-view-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Full Report</button>
                 </div>
+                <button id="btnToggleHidePaid" type="button" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50">Hide Paid</button>
                 <span id="badgeSettledProgress" class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">0/0 paid</span>
                 <span id="badgeSelectedTrips" class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">All Trips</span>
               </div>
@@ -369,12 +373,31 @@
     <section id="view-expenses" class="hidden space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="flex flex-wrap items-center gap-2">
-          <label for="filterExpenseTrip" class="text-xs font-semibold text-slate-600">Filter by Trip:</label>
-          <select id="filterExpenseTrip" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700 focus:border-emerald-500 focus:outline-none">
+          <label for="filterExpenseTrip" class="sr-only">Filter by Trip</label>
+          <select id="filterExpenseTrip" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs sm:text-sm text-slate-700 focus:border-emerald-500 focus:outline-none">
             <option value="ALL">All Selected Trips</option>
           </select>
+          <label for="filterExpenseCategory" class="sr-only">Filter by Category</label>
+          <select id="filterExpenseCategory" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs sm:text-sm text-slate-700 focus:border-emerald-500 focus:outline-none">
+            <option value="ALL">All Categories</option>
+            <option value="Food">Food &amp; Drinks</option>
+            <option value="Stay">Stay &amp; Hotel</option>
+            <option value="Travel">Travel &amp; Fuel</option>
+            <option value="Activity">Activities</option>
+            <option value="Other">Other</option>
+          </select>
+          <input id="filterDateFrom" type="date" title="From Date" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-700 focus:border-emerald-500 focus:outline-none" />
+          <span class="text-xs text-slate-400">to</span>
+          <input id="filterDateTo" type="date" title="To Date" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-700 focus:border-emerald-500 focus:outline-none" />
+          <label for="sortExpenses" class="sr-only">Sort Expenses</label>
+          <select id="sortExpenses" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs sm:text-sm text-slate-700 focus:border-emerald-500 focus:outline-none">
+            <option value="newest">Sort: Newest</option>
+            <option value="oldest">Sort: Oldest</option>
+            <option value="highest">Sort: Highest ₹</option>
+            <option value="lowest">Sort: Lowest ₹</option>
+          </select>
         </div>
-        <div class="relative w-full sm:w-64">
+        <div class="relative w-full sm:w-56">
           <i data-lucide="search" class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"></i>
           <input id="searchExpenses" type="text" placeholder="Search expenses..." class="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
         </div>
@@ -423,6 +446,7 @@
           <button type="button" data-report-type="trips" class="report-type-btn rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Trip Comparison</button>
           <button type="button" data-report-type="category" class="report-type-btn rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Category &amp; Daily</button>
           <button type="button" data-report-type="ledger" class="report-type-btn rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Expense Ledger</button>
+          <button type="button" data-report-type="audit" class="report-type-btn rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Audit &amp; Snapshots</button>
         </div>
         <div class="flex items-center gap-2">
           <button id="btnReportCopy" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
@@ -482,8 +506,23 @@
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label for="expAmount" class="mb-1 block text-xs font-semibold text-slate-700">Total Amount</label>
-                <input id="expAmount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+                <label for="expNote" class="mb-1 block text-xs font-semibold text-slate-700">Note (optional)</label>
+                <input id="expNote" type="text" placeholder="e.g., Includes tip" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+              </div>
+              <div>
+                <label for="expStatus" class="mb-1 block text-xs font-semibold text-slate-700">Approval Status</label>
+                <select id="expStatus" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none">
+                  <option value="approved">Approved (Counts in Settlement)</option>
+                  <option value="pending">Pending Review (Excluded)</option>
+                  <option value="flagged">Flagged / Disputed (Excluded)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label for="expAmount" class="mb-1 block text-xs font-semibold text-slate-700">Total Amount <span class="font-normal text-slate-400">(supports 500+250)</span></label>
+                <input id="expAmount" type="text" inputmode="decimal" required placeholder="0 or 500+250" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none" />
               </div>
               <div>
                 <label for="expDate" class="mb-1 block text-xs font-semibold text-slate-700">Expense Date</label>
@@ -510,7 +549,13 @@
           <!-- Right Side: Split Mode -->
           <div class="flex flex-col">
             <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-              <label class="text-xs font-semibold text-slate-700">Split Mode</label>
+              <div class="flex items-center gap-2">
+                <label class="text-xs font-semibold text-slate-700">Split Mode</label>
+                <span id="equalQuickActions" class="inline-flex items-center gap-1 text-[11px]">
+                  <button id="btnSplitSelectAll" type="button" class="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700 hover:bg-slate-200">All</button>
+                  <button id="btnSplitClearAll" type="button" class="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700 hover:bg-slate-200">None</button>
+                </span>
+              </div>
               <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
                 <button type="button" data-split-mode="equal" class="split-mode-btn rounded-md bg-white px-2.5 py-1 font-semibold text-slate-900 shadow-sm">Equal</button>
                 <button type="button" data-split-mode="exact" class="split-mode-btn rounded-md px-2.5 py-1 font-medium text-slate-600">Exact</button>
@@ -531,16 +576,17 @@
     </div>
   </div>
 
-  <!-- MODAL: Add Trip -->
+  <!-- MODAL: Add / Edit Trip -->
   <div id="modalTrip" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
       <div class="mb-4 flex items-center justify-between">
-        <h3 class="text-lg font-bold text-slate-900">Create New Trip</h3>
+        <h3 id="modalTripTitle" class="text-lg font-bold text-slate-900">Create New Trip</h3>
         <button id="btnCloseTripModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
           <i data-lucide="x" class="h-5 w-5"></i>
         </button>
       </div>
       <form id="formTrip" class="space-y-4">
+        <input type="hidden" id="editTripId" value="" />
         <div>
           <label for="tripName" class="mb-1 block text-xs font-semibold text-slate-700">Trip Name</label>
           <input id="tripName" type="text" required placeholder="e.g., Manali Snow Trip" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
@@ -549,9 +595,36 @@
           <label for="tripDate" class="mb-1 block text-xs font-semibold text-slate-700">Date / Label (optional)</label>
           <input id="tripDate" type="text" placeholder="e.g., Dec 2026" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
         </div>
+        <div>
+          <label class="mb-1.5 block text-xs font-semibold text-slate-700">Trip Color</label>
+          <div id="tripColorSwatches" class="flex flex-wrap gap-2"></div>
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button id="btnCancelTripModal" type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="submit" class="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800">Create Trip</button>
+          <button id="btnSaveTrip" type="submit" class="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800">Save Trip</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Rename Member -->
+  <div id="modalRenameMember" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Rename Member</h3>
+        <button id="btnCloseRenameMember" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <form id="formRenameMember" class="space-y-4">
+        <input type="hidden" id="renameMemberId" value="" />
+        <div>
+          <label for="renameMemberInput" class="sr-only">Member Name</label>
+          <input id="renameMemberInput" type="text" required class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button id="btnCancelRenameMember" type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Save</button>
         </div>
       </form>
     </div>
@@ -569,56 +642,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Share Read-Only Link with Password -->
-  <div id="modalShareLock" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-      <div class="mb-4 flex items-center justify-between">
-        <h3 class="text-lg font-bold text-slate-900">Share Password-Locked Link</h3>
-        <button id="btnCloseShareModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-          <i data-lucide="x" class="h-5 w-5"></i>
-        </button>
-      </div>
-      <p class="mb-4 text-xs text-slate-500">Set a one-time edit password. Anyone opening this link can view trips and settlements, but cannot change anything without the password.</p>
-      <form id="formShareLock" class="space-y-4">
-        <div>
-          <label for="sharePasswordInput" class="mb-1 block text-xs font-semibold text-slate-700">Edit Password</label>
-          <input id="sharePasswordInput" type="password" required minlength="3" placeholder="Enter a password (min 3 chars)" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
-        </div>
-        <div id="shareLinkResultBox" class="hidden space-y-1.5">
-          <label for="shareGeneratedUrl" class="block text-xs font-semibold text-emerald-700">Shareable Link (Copied!)</label>
-          <input id="shareGeneratedUrl" type="text" readonly class="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-slate-700 focus:outline-none" />
-        </div>
-        <div class="flex justify-end gap-2 pt-2">
-          <button id="btnCancelShareModal" type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Close</button>
-          <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Generate &amp; Copy Link</button>
-        </div>
-      </form>
-    </div>
-  </div>
 
-  <!-- MODAL: Unlock Editing -->
-  <div id="modalUnlock" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-      <div class="mb-3 flex items-center justify-between">
-        <h3 class="text-base font-bold text-slate-900">Unlock Editing</h3>
-        <button id="btnCloseUnlockModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-          <i data-lucide="x" class="h-5 w-5"></i>
-        </button>
-      </div>
-      <p class="mb-4 text-xs text-slate-500">Enter the password set by the trip creator to add, edit, or delete expenses.</p>
-      <form id="formUnlock" class="space-y-3">
-        <div>
-          <label for="unlockPasswordInput" class="sr-only">Password</label>
-          <input id="unlockPasswordInput" type="password" required placeholder="Enter edit password..." class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
-          <p id="unlockErrorMsg" class="mt-1 hidden text-xs font-medium text-rose-600">Incorrect password. Please try again.</p>
-        </div>
-        <div class="flex justify-end gap-2 pt-1">
-          <button id="btnCancelUnlockModal" type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Unlock</button>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <!-- MODAL: Settings (Password-Protected Reset & Backup) -->
   <div id="modalSettings" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
@@ -671,11 +695,46 @@
               <input id="cloudRoomId" type="text" placeholder="Room ID (e.g. goa-trip-2026)" class="min-w-[140px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none" />
               <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Connect</button>
               <button id="btnPullFromCloud" type="button" class="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50" title="Load existing data from this Firebase room">Pull Data</button>
-              <button id="btnCopyDirectCloudLink" type="button" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50" title="Copy direct editable link for your other devices">Direct Link</button>
               <button id="btnDisconnectCloud" type="button" class="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Off</button>
             </div>
           </div>
           <p id="cloudSyncError" class="mt-1.5 hidden text-[11px] font-medium text-rose-600"></p>
+        </form>
+
+        <!-- Workspaces & Snapshots -->
+        <div class="rounded-xl border border-slate-200 p-3.5 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wide text-slate-700">Workspaces &amp; Snapshots</p>
+          <form id="formAddWorkspace" class="flex gap-2">
+            <input id="inputWorkspaceName" type="text" placeholder="New workspace (e.g. Office Team)..." class="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none" />
+            <button type="submit" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">Add</button>
+          </form>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnSaveSnapshot" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <i data-lucide="camera" class="h-3.5 w-3.5"></i>
+              <span>Save Snapshot</span>
+            </button>
+            <button id="btnRunSelfTest" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
+              <i data-lucide="check-square" class="h-3.5 w-3.5"></i>
+              <span>Run Math Tests</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Enterprise Firebase Google Auth (Optional) -->
+        <form id="formFirebaseAuth" class="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wide text-indigo-900">Firebase Google Auth (Optional)</span>
+            <span id="authUserBadge" class="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Not Signed In</span>
+          </div>
+          <p class="text-[11px] text-slate-600">Lock Firebase writes to your Google account UID using your Firebase Web API Key &amp; Auth Domain.</p>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <input id="fbApiKey" type="text" placeholder="Firebase apiKey" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none" />
+            <input id="fbAuthDomain" type="text" placeholder="your-app.firebaseapp.com" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">Sign In with Google</button>
+            <button id="btnFirebaseSignOut" type="button" class="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Sign Out</button>
+          </div>
         </form>
 
         <!-- Backup & Restore -->
@@ -729,6 +788,29 @@
           <button type="submit" class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Confirm Reset</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Personal Member WhatsApp / Copy Card -->
+  <div id="modalMemberCard" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 id="memberCardTitle" class="text-base font-bold text-slate-900">Member Summary</h3>
+        <button id="btnCloseMemberCard" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <pre id="memberCardBody" class="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-sans text-xs text-slate-700"></pre>
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="btnCopyMemberCard" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+          <span>Copy</span>
+        </button>
+        <button id="btnWhatsAppMemberCard" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
+          <i data-lucide="message-circle" class="h-3.5 w-3.5"></i>
+          <span>Send on WhatsApp</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -837,14 +919,16 @@
     let isUnlocked = true;
     let cloudPollTimer = null;
     let cloudEventSource = null;
+    let fbAuthToken = null;
+    let fbAuthUser = null;
 
     function applyTheme(dark, accent) {
       const root = document.documentElement;
       root.classList.toggle('dark', Boolean(dark));
       root.setAttribute('data-accent', accent || 'emerald');
-      const icon = document.getElementById('themeIcon');
-      if (icon) {
-        icon.setAttribute('data-lucide', dark ? 'sun' : 'moon');
+      const btn = document.getElementById('btnToggleTheme');
+      if (btn) {
+        btn.innerHTML = `<i id="themeIcon" data-lucide="${dark ? 'sun' : 'moon'}" class="h-4 w-4"></i>`;
       }
       try {
         localStorage.setItem(THEME_KEY, JSON.stringify({ dark: Boolean(dark), accent: accent || 'emerald' }));
@@ -870,11 +954,31 @@
     let settlementViewMode = 'transfers';
     let activeReportType = 'settlement';
     let myViewMemberId = 'ALL';
+    let showArchivedTrips = false;
+    let expenseFilterCategory = 'ALL';
+    let expenseDateFrom = '';
+    let expenseDateTo = '';
+    let hidePaidTransfers = false;
+    let expenseSort = 'newest';
+    let selectedTripColor = TRIP_COLORS[0];
+
+    function evalMathAmount(raw) {
+      const cleaned = String(raw || '').replace(/[^0-9.+\-*/()\s]/g, '').trim();
+      if (!cleaned) return NaN;
+      if (/^[0-9.]+$/.test(cleaned)) return parseFloat(cleaned);
+      try {
+        const fn = new Function('return (' + cleaned + ')');
+        const val = fn();
+        return typeof val === 'number' && isFinite(val) ? Math.round(val * 100) / 100 : NaN;
+      } catch (e) {
+        return NaN;
+      }
+    }
     const expandedTransferKeys = {};
     let pendingConfirmCallback = null;
 
     function isReadOnly() {
-      return Boolean(state.lockHash && !isUnlocked);
+      return Boolean(isSharedView);
     }
 
     async function hashPassword(pw) {
@@ -920,12 +1024,11 @@
       return null;
     }
 
-    function encodeShortRoomFragment(cloudSync, lockHash) {
+    function encodeShortRoomFragment(cloudSync, prefix = '#r=') {
       const m = (cloudSync.dbUrl || '').match(/^https:\/\/([a-zA-Z0-9-]+)-default-rtdb\.firebaseio\.com\/?$/);
       const dbPart = m ? m[1] : encodeURIComponent(cloudSync.dbUrl);
       const roomPart = encodeURIComponent(cloudSync.roomId);
-      const lockPart = lockHash ? lockHash.slice(0, 10) : '';
-      return `#r=${dbPart}~${roomPart}${lockPart ? '~' + lockPart : ''}`;
+      return `${prefix}${dbPart}~${roomPart}`;
     }
 
     function loadState() {
@@ -937,9 +1040,8 @@
             const rawDb = decodeURIComponent(parts[0]);
             const dbUrl = rawDb.startsWith('https://') ? rawDb : `https://${rawDb}-default-rtdb.firebaseio.com`;
             const roomId = decodeURIComponent(parts[1]);
-            const lockPrefix = parts[2] || null;
             isSharedView = true;
-            isUnlocked = !lockPrefix;
+            isUnlocked = false;
             return {
               currency: '₹',
               activeTab: 'settlement',
@@ -949,7 +1051,6 @@
               expenseFilterTrip: 'ALL',
               expenseSearch: '',
               cloudSync: { dbUrl, roomId },
-              lockHash: lockPrefix,
               updatedAt: 0,
               people: [],
               trips: [],
@@ -961,7 +1062,7 @@
           const meta = decodeShareHash(hash);
           if (meta && meta.cloudSync && meta.cloudSync.dbUrl && meta.cloudSync.roomId) {
             isSharedView = true;
-            isUnlocked = !meta.lockHash;
+            isUnlocked = false;
             return {
               currency: '₹',
               activeTab: 'settlement',
@@ -971,7 +1072,6 @@
               expenseFilterTrip: 'ALL',
               expenseSearch: '',
               cloudSync: meta.cloudSync,
-              lockHash: meta.lockHash || null,
               updatedAt: 0,
               people: [],
               trips: [],
@@ -985,7 +1085,7 @@
             if (!parsed.settledTransfers || typeof parsed.settledTransfers !== 'object') parsed.settledTransfers = {};
             if (typeof parsed.showPerTripTransfers !== 'boolean') parsed.showPerTripTransfers = false;
             isSharedView = true;
-            isUnlocked = !parsed.lockHash;
+            isUnlocked = false;
             return parsed;
           }
         }
@@ -999,7 +1099,7 @@
           if (parsed && typeof parsed === 'object') {
             return {
               currency: parsed.currency || '₹',
-              activeTab: parsed.activeTab || (parsed.cloudSync ? 'settlement' : 'trips'),
+              activeTab: 'settlement',
               selectedTripIds: Array.isArray(parsed.selectedTripIds) ? parsed.selectedTripIds : [],
               settledTransfers: (parsed.settledTransfers && typeof parsed.settledTransfers === 'object') ? parsed.settledTransfers : {},
               showPerTripTransfers: Boolean(parsed.showPerTripTransfers),
@@ -1019,7 +1119,7 @@
       }
       return {
         currency: '₹',
-        activeTab: 'trips',
+        activeTab: 'settlement',
         selectedTripIds: [],
         settledTransfers: {},
         showPerTripTransfers: false,
@@ -1038,7 +1138,37 @@
       const base = state.cloudSync.dbUrl.replace(/\/+$/, '');
       if (!base.startsWith('https://')) return null;
       const room = encodeURIComponent(state.cloudSync.roomId.trim());
-      return `${base}/tripsplit/${room}.json`;
+      const authParam = fbAuthToken ? `?auth=${encodeURIComponent(fbAuthToken)}` : '';
+      return `${base}/tripsplit/${room}.json${authParam}`;
+    }
+
+    function logAudit(action, detail) {
+      if (!Array.isArray(state.auditLog)) state.auditLog = [];
+      state.auditLog.unshift({
+        id: 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        ts: new Date().toLocaleString(),
+        actor: fbAuthUser ? fbAuthUser.displayName || fbAuthUser.email : 'Owner',
+        action,
+        detail
+      });
+      if (state.auditLog.length > 60) state.auditLog = state.auditLog.slice(0, 60);
+    }
+
+    function createSnapshot(label) {
+      if (!Array.isArray(state.snapshots)) state.snapshots = [];
+      state.snapshots.unshift({
+        id: 'snap_' + Date.now(),
+        ts: new Date().toLocaleString(),
+        label: label || 'Manual Snapshot',
+        data: {
+          people: JSON.parse(JSON.stringify(state.people || [])),
+          trips: JSON.parse(JSON.stringify(state.trips || [])),
+          expenses: JSON.parse(JSON.stringify(state.expenses || [])),
+          selectedTripIds: JSON.parse(JSON.stringify(state.selectedTripIds || [])),
+          settledTransfers: JSON.parse(JSON.stringify(state.settledTransfers || {}))
+        }
+      });
+      if (state.snapshots.length > 12) state.snapshots = state.snapshots.slice(0, 12);
     }
 
     function toArray(val) {
@@ -1090,6 +1220,8 @@
 
     function applyRemoteState(remote, force = false) {
       if (!remote || typeof remote !== 'object') return;
+      const prevCloud = state.cloudSync || null;
+      const prevTab = state.activeTab || 'settlement';
       remote.people = toArray(remote.people);
       remote.trips = toArray(remote.trips);
       remote.expenses = toArray(remote.expenses);
@@ -1104,6 +1236,8 @@
       } else {
         state = mergeStates(state, remote);
       }
+      if (!state.cloudSync && prevCloud) state.cloudSync = prevCloud;
+      if (prevTab) state.activeTab = prevTab;
       if (!isSharedView) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -1375,7 +1509,9 @@
     }
 
     function computeCombinedSettlement() {
-      const activeExpenses = state.expenses.filter(e => state.selectedTripIds.includes(e.tripId));
+      const allSelectedExpenses = state.expenses.filter(e => state.selectedTripIds.includes(e.tripId));
+      const activeExpenses = allSelectedExpenses.filter(e => !e.status || e.status === 'approved');
+      const excludedCount = allSelectedExpenses.length - activeExpenses.length;
       const combined = solveSettlement(activeExpenses);
 
       // Compute per-trip separate settlements for comparison
@@ -1396,6 +1532,8 @@
 
       return {
         activeExpenses,
+        allSelectedExpenses,
+        excludedCount,
         totalSpend: combined.totalSpend,
         balances: combined.balances,
         transfers: combined.transfers,
@@ -1405,7 +1543,14 @@
     }
 
     function render() {
-      const { activeExpenses, totalSpend, balances, transfers, separateTransferCount, perTripResults } = computeCombinedSettlement();
+      const { activeExpenses, allSelectedExpenses, excludedCount, totalSpend, balances, transfers, separateTransferCount, perTripResults } = computeCombinedSettlement();
+      const wsSel = document.getElementById('workspaceSelect');
+      if (wsSel) {
+        const wsList = Array.isArray(state.workspaces) && state.workspaces.length ? state.workspaces : [{ id: 'default', name: 'Default Group' }];
+        const activeWs = state.activeWorkspaceId || 'default';
+        wsSel.innerHTML = wsList.map(w => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.name)}</option>`).join('');
+        wsSel.value = wsList.some(w => w.id === activeWs) ? activeWs : 'default';
+      }
 
       const myViewSel = document.getElementById('myViewSelect');
       if (myViewSel) {
@@ -1483,14 +1628,7 @@
         settingsBtn.classList.toggle('hidden', isSharedView);
       }
 
-      const sharedEditBanner = document.getElementById('sharedEditBanner');
-      if (isSharedView && !locked) {
-        sharedEditBanner.classList.remove('hidden');
-        sharedEditBanner.classList.add('flex');
-      } else {
-        sharedEditBanner.classList.add('hidden');
-        sharedEditBanner.classList.remove('flex');
-      }
+
 
       const adminStatus = document.getElementById('adminPasswordStatus');
       if (adminStatus) {
@@ -1548,7 +1686,7 @@
         renderChart(balances);
         renderCategoryChart(activeExpenses);
       } else if (state.activeTab === 'expenses') {
-        renderExpensesView(activeExpenses);
+        renderExpensesView(allSelectedExpenses);
       } else if (state.activeTab === 'reports') {
         renderReportsView(activeExpenses, totalSpend, balances, transfers, perTripResults);
       } else if (state.activeTab === 'trips') {
@@ -1577,12 +1715,20 @@
 
     function renderTripChips() {
       const container = document.getElementById('tripChipsContainer');
-      if (state.trips.length === 0) {
-        container.innerHTML = `<p class="text-xs text-slate-500">No trips yet. Click "New Trip" to add one.</p>`;
+      const archivedCount = state.trips.filter(t => t.archived).length;
+      const archBtn = document.getElementById('btnToggleShowArchived');
+      if (archBtn) {
+        archBtn.classList.toggle('hidden', archivedCount === 0);
+        archBtn.textContent = showArchivedTrips ? `Hide Archived (${archivedCount})` : `Show Archived (${archivedCount})`;
+      }
+
+      const visibleTrips = showArchivedTrips ? state.trips : state.trips.filter(t => !t.archived);
+      if (visibleTrips.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500">${archivedCount > 0 ? 'All trips are archived. Click "Show Archived" to view them.' : 'No trips yet. Click "New Trip" to add one.'}</p>`;
         return;
       }
 
-      container.innerHTML = state.trips.map(trip => {
+      container.innerHTML = visibleTrips.map(trip => {
         const isSelected = state.selectedTripIds.includes(trip.id);
         const tripTotal = state.expenses
           .filter(e => e.tripId === trip.id)
@@ -1660,6 +1806,25 @@
       const paidCount = transfers.filter(t => settledMap[`${t.fromId}->${t.toId}:${t.amount}`]).length;
       if (progressBadge) {
         progressBadge.textContent = `${paidCount}/${transfers.length} paid`;
+      }
+      const hideBtn = document.getElementById('btnToggleHidePaid');
+      if (hideBtn) {
+        hideBtn.textContent = hidePaidTransfers ? `Show Paid (${paidCount})` : 'Hide Paid';
+        hideBtn.classList.toggle('bg-emerald-50', hidePaidTransfers);
+        hideBtn.classList.toggle('border-emerald-300', hidePaidTransfers);
+        hideBtn.classList.toggle('text-emerald-800', hidePaidTransfers);
+      }
+
+      if (hidePaidTransfers) {
+        transfers = transfers.filter(t => !settledMap[`${t.fromId}->${t.toId}:${t.amount}`]);
+        if (transfers.length === 0) {
+          container.innerHTML = `
+            <div class="flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-sm font-medium text-emerald-800">
+              <i data-lucide="check-circle-2" class="h-5 w-5 text-emerald-600"></i>
+              <span>All transfers are marked paid! Click "Show Paid" to review or undo.</span>
+            </div>`;
+          return;
+        }
       }
 
       if (settlementViewMode === 'report') {
@@ -1990,14 +2155,14 @@
 
         container.innerHTML = `
           <div class="space-y-4">
-            <div>
+            ${debtorCards ? `<div>
               <p class="mb-2 text-xs font-bold uppercase tracking-wider text-rose-700">Members Who Have to Pay</p>
               <div class="space-y-2.5">${debtorCards}</div>
-            </div>
-            <div>
+            </div>` : ''}
+            ${creditorCards ? `<div>
               <p class="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-700">Members Who Receive Money</p>
               <div class="space-y-2.5">${creditorCards}</div>
-            </div>
+            </div>` : ''}
           </div>
         `;
         return;
@@ -2120,7 +2285,11 @@
         const isMe = b.id === myViewMemberId;
         return `
           <tr class="${isMe ? 'bg-emerald-50/70' : ''}">
-            <td class="py-2.5 pr-3 font-medium text-slate-900">${escapeHtml(b.name)}${isMe ? ' <span class="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">YOU</span>' : ''}</td>
+            <td class="py-2.5 pr-3 font-medium text-slate-900">
+              <button type="button" data-open-member-card="${escapeHtml(b.id)}" class="text-left font-semibold text-slate-900 underline decoration-dotted decoration-slate-300 underline-offset-4 hover:text-emerald-700" title="Click for personal WhatsApp summary">
+                ${escapeHtml(b.name)}
+              </button>${isMe ? ' <span class="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">YOU</span>' : ''}
+            </td>
             <td class="py-2.5 px-3 text-right text-slate-600">${formatMoney(b.paid)}</td>
             <td class="py-2.5 px-3 text-right text-slate-600">${formatMoney(b.share)}</td>
             <td class="py-2.5 px-3 text-right ${netClass}">${netPrefix}${formatMoney(b.net)}</td>
@@ -2184,10 +2353,18 @@
       const paidData = balances.map(b => b.paid);
       const shareData = balances.map(b => b.share);
 
+      const isDark = document.documentElement.classList.contains('dark');
+      const tickColor = isDark ? '#cbd5e1' : '#475569';
+      const gridColor = isDark ? '#334155' : '#f1f5f9';
+
       if (balanceChartInstance) {
         balanceChartInstance.data.labels = labels;
         balanceChartInstance.data.datasets[0].data = paidData;
         balanceChartInstance.data.datasets[1].data = shareData;
+        balanceChartInstance.options.plugins.legend.labels.color = tickColor;
+        balanceChartInstance.options.scales.y.ticks.color = tickColor;
+        balanceChartInstance.options.scales.x.ticks.color = tickColor;
+        balanceChartInstance.options.scales.y.grid.color = gridColor;
         balanceChartInstance.update('active');
         return;
       }
@@ -2217,15 +2394,17 @@
           plugins: {
             legend: {
               position: 'bottom',
-              labels: { boxWidth: 12, font: { size: 11 } }
+              labels: { boxWidth: 12, font: { size: 11 }, color: tickColor }
             }
           },
           scales: {
             y: {
               beginAtZero: true,
-              grid: { color: '#f1f5f9' }
+              ticks: { color: tickColor },
+              grid: { color: gridColor }
             },
             x: {
+              ticks: { color: tickColor },
               grid: { display: false }
             }
           }
@@ -2247,10 +2426,16 @@
       const data = labels.map(k => catTotals[k]);
       const palette = ['#059669', '#2563eb', '#d97706', '#7c3aed', '#64748b'];
 
+      const isDark = document.documentElement.classList.contains('dark');
+      const legendColor = isDark ? '#cbd5e1' : '#475569';
+      const borderCol = isDark ? '#111827' : '#ffffff';
+
       if (categoryChartInstance) {
         categoryChartInstance.data.labels = labels.length ? labels : ['No Expenses'];
         categoryChartInstance.data.datasets[0].data = data.length ? data : [1];
         categoryChartInstance.data.datasets[0].backgroundColor = data.length ? palette.slice(0, labels.length) : ['#e2e8f0'];
+        categoryChartInstance.data.datasets[0].borderColor = borderCol;
+        categoryChartInstance.options.plugins.legend.labels.color = legendColor;
         categoryChartInstance.update('active');
         return;
       }
@@ -2263,7 +2448,7 @@
             data: data.length ? data : [1],
             backgroundColor: data.length ? palette.slice(0, labels.length) : ['#e2e8f0'],
             borderWidth: 2,
-            borderColor: '#ffffff'
+            borderColor: borderCol
           }]
         },
         options: {
@@ -2273,7 +2458,7 @@
           plugins: {
             legend: {
               position: 'right',
-              labels: { boxWidth: 12, font: { size: 11 } }
+              labels: { boxWidth: 12, font: { size: 11 }, color: legendColor }
             }
           }
         }
@@ -2299,11 +2484,22 @@
         });
       }
 
+      if (expenseFilterCategory !== 'ALL') {
+        list = list.filter(e => (e.category || 'Other') === expenseFilterCategory);
+      }
+      if (expenseDateFrom) {
+        list = list.filter(e => e.date && e.date >= expenseDateFrom);
+      }
+      if (expenseDateTo) {
+        list = list.filter(e => e.date && e.date <= expenseDateTo);
+      }
+
       if (search) {
         list = list.filter(e => {
           const payers = Object.keys(getExpensePayers(e)).map(getPersonName).join(' ').toLowerCase();
           return (
             e.description.toLowerCase().includes(search) ||
+            (e.note || '').toLowerCase().includes(search) ||
             payers.includes(search) ||
             (e.category || '').toLowerCase().includes(search)
           );
@@ -2321,7 +2517,18 @@
 
       const modeLabels = { equal: 'Equal', exact: 'Exact', percent: 'Percent %', shares: 'Shares' };
 
-      container.innerHTML = list.slice().reverse().map(exp => {
+      const sortedList = list.slice();
+      if (expenseSort === 'newest') {
+        sortedList.sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.id).localeCompare(String(a.id)));
+      } else if (expenseSort === 'oldest') {
+        sortedList.sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.id).localeCompare(String(b.id)));
+      } else if (expenseSort === 'highest') {
+        sortedList.sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
+      } else if (expenseSort === 'lowest') {
+        sortedList.sort((a, b) => (Number(a.amount) || 0) - (Number(b.amount) || 0));
+      }
+
+      container.innerHTML = sortedList.map(exp => {
         const trip = getTrip(exp.tripId);
         const payers = getExpensePayers(exp);
         const payerEntries = Object.entries(payers).filter(([, amt]) => Number(amt) > 0);
@@ -2339,15 +2546,22 @@
                   <h4 class="text-sm font-bold text-slate-900">${escapeHtml(exp.description)}</h4>
                   <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">${escapeHtml(trip ? trip.name : 'Unknown Trip')}</span>
                   <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">${escapeHtml(exp.category || 'Other')}</span>
+                  <button type="button" data-cycle-status="${escapeHtml(exp.id)}" ${isReadOnly() ? 'disabled' : ''} class="rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                    exp.status === 'pending' ? 'bg-amber-100 text-amber-800' : exp.status === 'flagged' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
+                  }" title="Click to change approval status">${exp.status === 'pending' ? 'Pending' : exp.status === 'flagged' ? 'Flagged' : 'Approved'}</button>
                 </div>
                 <p class="mt-0.5 text-xs text-slate-500">
                   ${exp.date ? `<span class="font-medium text-slate-600">${escapeHtml(exp.date)}</span> · ` : ''}Paid by <span class="font-semibold text-slate-700">${payerText}</span> · Split among ${splitCount} ${splitCount === 1 ? 'person' : 'people'} (${modeLabels[exp.splitMode] || 'Equal'})
                 </p>
+                ${exp.note ? `<p class="mt-1 text-[11px] italic text-slate-500">Note: ${escapeHtml(exp.note)}</p>` : ''}
               </div>
             </div>
             <div class="flex items-center gap-3">
               <span class="text-base font-bold text-slate-900">${formatMoney(exp.amount)}</span>
               ${isReadOnly() ? '' : `
+              <button type="button" data-clone-expense="${escapeHtml(exp.id)}" class="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-700" title="Duplicate Expense">
+                <i data-lucide="copy" class="h-4 w-4"></i>
+              </button>
               <button type="button" data-edit-expense="${escapeHtml(exp.id)}" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Edit">
                 <i data-lucide="pencil" class="h-4 w-4"></i>
               </button>
@@ -2378,9 +2592,20 @@
                 </div>
               </div>
               ${isReadOnly() ? '' : `
-              <button type="button" data-delete-trip="${escapeHtml(trip.id)}" class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Delete Trip">
-                <i data-lucide="trash-2" class="h-4 w-4"></i>
-              </button>`}
+              <div class="flex items-center gap-1">
+                <button type="button" data-edit-trip="${escapeHtml(trip.id)}" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Edit / Rename Trip">
+                  <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                </button>
+                <button type="button" data-clone-trip="${escapeHtml(trip.id)}" class="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-700" title="Duplicate Trip">
+                  <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+                </button>
+                <button type="button" data-archive-trip="${escapeHtml(trip.id)}" class="rounded-lg px-2 py-1 text-[11px] font-semibold ${trip.archived ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'}" title="${trip.archived ? 'Unarchive Trip' : 'Archive Trip'}">
+                  ${trip.archived ? 'Unarchive' : 'Archive'}
+                </button>
+                <button type="button" data-delete-trip="${escapeHtml(trip.id)}" class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Delete Trip">
+                  <i data-lucide="trash-2" class="h-4 w-4"></i>
+                </button>
+              </div>`}
             </div>
           `;
         }).join('');
@@ -2399,9 +2624,14 @@
               <span class="text-sm font-medium text-slate-900">${escapeHtml(person.name)}</span>
             </div>
             ${isReadOnly() ? '' : `
-            <button type="button" data-delete-person="${escapeHtml(person.id)}" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Remove Member">
-              <i data-lucide="x" class="h-4 w-4"></i>
-            </button>`}
+            <div class="flex items-center gap-1">
+              <button type="button" data-rename-person="${escapeHtml(person.id)}" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Rename Member">
+                <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+              </button>
+              <button type="button" data-delete-person="${escapeHtml(person.id)}" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Remove Member">
+                <i data-lucide="x" class="h-4 w-4"></i>
+              </button>
+            </div>`}
           </div>
         `).join('');
       }
@@ -2599,6 +2829,52 @@
             </div>
           </div>
         `;
+      } else if (activeReportType === 'audit') {
+        const logs = Array.isArray(state.auditLog) ? state.auditLog : [];
+        const snaps = Array.isArray(state.snapshots) ? state.snapshots : [];
+        const snapRows = snaps.map(sn => `
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+            <div>
+              <p class="font-semibold text-slate-900">${escapeHtml(sn.label)}</p>
+              <p class="text-[11px] text-slate-500">${escapeHtml(sn.ts)} · ${(sn.data && sn.data.trips ? sn.data.trips.length : 0)} trips, ${(sn.data && sn.data.expenses ? sn.data.expenses.length : 0)} expenses</p>
+            </div>
+            ${isReadOnly() ? '' : `<button type="button" data-restore-snapshot="${escapeHtml(sn.id)}" class="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800">Rollback</button>`}
+          </div>
+        `).join('');
+        const logRows = logs.map(l => `
+          <tr class="border-t border-slate-100 text-xs">
+            <td class="py-2 pr-2 text-[11px] text-slate-500 whitespace-nowrap">${escapeHtml(l.ts)}</td>
+            <td class="py-2 px-2 font-medium text-slate-700">${escapeHtml(l.actor || 'Owner')}</td>
+            <td class="py-2 px-2 font-semibold text-slate-900">${escapeHtml(l.action)}</td>
+            <td class="py-2 pl-2 text-slate-600">${escapeHtml(l.detail)}</td>
+          </tr>
+        `).join('');
+        container.innerHTML = `
+          <div class="space-y-6">
+            <div>
+              <h3 class="mb-1 text-base font-bold text-slate-900">Cloud Snapshots &amp; Version Rollback</h3>
+              <p class="mb-3 text-xs text-slate-500">Restore any saved point-in-time snapshot</p>
+              <div class="space-y-2">${snapRows || '<p class="text-xs text-slate-500">No snapshots saved yet. Use Settings → Save Snapshot.</p>'}</div>
+            </div>
+            <div>
+              <h3 class="mb-1 text-base font-bold text-slate-900">Activity Audit Log</h3>
+              <p class="mb-3 text-xs text-slate-500">Recent changes recorded in this workspace</p>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                  <thead>
+                    <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                      <th class="pb-2 pr-2">Time</th>
+                      <th class="pb-2 px-2">User</th>
+                      <th class="pb-2 px-2">Action</th>
+                      <th class="pb-2 pl-2">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>${logRows || '<tr><td colspan="4" class="py-4 text-center text-xs text-slate-500">No activity logged yet.</td></tr>'}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
       } else if (activeReportType === 'ledger') {
         const rows = activeExpenses.slice().reverse().map(exp => {
           const trip = getTrip(exp.tripId);
@@ -2683,6 +2959,8 @@
       document.getElementById('modalExpenseTitle').textContent = exp ? 'Edit Expense' : 'Add Expense';
       document.getElementById('expId').value = exp ? exp.id : '';
       document.getElementById('expDesc').value = exp ? exp.description : '';
+      document.getElementById('expNote').value = exp && exp.note ? exp.note : '';
+      document.getElementById('expStatus').value = exp && exp.status ? exp.status : 'approved';
       document.getElementById('expAmount').value = exp ? exp.amount : '';
       document.getElementById('expDate').value = exp && exp.date ? exp.date : new Date().toISOString().slice(0, 10);
       document.getElementById('expCategory').value = exp ? (exp.category || 'Food') : 'Food';
@@ -2738,8 +3016,39 @@
       }
     }
 
+    function updateSplitPreview() {
+      const rawAmt = document.getElementById('expAmount').value;
+      const totalAmt = evalMathAmount(rawAmt) || 0;
+      if (currentSplitMode === 'equal') {
+        const checked = Array.from(document.querySelectorAll('.exp-split-check:checked')).map(cb => cb.value);
+        const perPerson = checked.length > 0 ? totalAmt / checked.length : 0;
+        document.querySelectorAll('[data-preview-equal]').forEach(el => {
+          const pid = el.dataset.previewEqual;
+          el.textContent = checked.includes(pid) && totalAmt > 0 ? formatMoney(perPerson) : 'Equal share';
+        });
+      } else if (currentSplitMode === 'percent') {
+        document.querySelectorAll('.exp-percent-input').forEach(inp => {
+          const pid = inp.dataset.percentPerson;
+          const pct = parseFloat(inp.value) || 0;
+          const prevEl = document.querySelector(`[data-preview-percent="${pid}"]`);
+          if (prevEl) prevEl.textContent = totalAmt > 0 ? formatMoney(totalAmt * (pct / 100)) : '₹0';
+        });
+      } else if (currentSplitMode === 'shares') {
+        const inputs = Array.from(document.querySelectorAll('.exp-share-input'));
+        const totalShares = inputs.reduce((s, inp) => s + (parseFloat(inp.value) || 0), 0);
+        inputs.forEach(inp => {
+          const pid = inp.dataset.sharePerson;
+          const sh = parseFloat(inp.value) || 0;
+          const prevEl = document.querySelector(`[data-preview-share="${pid}"]`);
+          if (prevEl) prevEl.textContent = (totalShares > 0 && totalAmt > 0) ? formatMoney(totalAmt * (sh / totalShares)) : '₹0';
+        });
+      }
+    }
+
     function setSplitMode(mode, existingSplits = null, existingRawMeta = null) {
       currentSplitMode = mode;
+      const quickEl = document.getElementById('equalQuickActions');
+      if (quickEl) quickEl.classList.toggle('hidden', mode !== 'equal');
       document.querySelectorAll('.split-mode-btn').forEach(btn => {
         if (btn.dataset.splitMode === mode) {
           btn.classList.add('bg-white', 'font-semibold', 'text-slate-900', 'shadow-sm');
@@ -2762,7 +3071,7 @@
                 <input type="checkbox" class="exp-split-check h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" value="${escapeHtml(p.id)}" ${isChecked ? 'checked' : ''} />
                 <span class="font-medium text-slate-800">${escapeHtml(p.name)}</span>
               </span>
-              <span class="text-xs text-slate-400">Equal share</span>
+              <span data-preview-equal="${escapeHtml(p.id)}" class="text-xs font-semibold text-emerald-700">Equal share</span>
             </label>
           `;
         }).join('');
@@ -2789,7 +3098,8 @@
             <div class="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm shadow-sm">
               <span class="font-medium text-slate-800">${escapeHtml(p.name)}</span>
               <div class="flex items-center gap-1.5">
-                <input type="number" step="0.01" min="0" max="100" data-percent-person="${escapeHtml(p.id)}" value="${val}" class="exp-percent-input w-24 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-right text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+                <span data-preview-percent="${escapeHtml(p.id)}" class="text-xs font-semibold text-emerald-700">₹0</span>
+                <input type="number" step="0.01" min="0" max="100" data-percent-person="${escapeHtml(p.id)}" value="${val}" class="exp-percent-input w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-right text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
                 <span class="text-xs font-semibold text-slate-500">%</span>
               </div>
             </div>
@@ -2802,13 +3112,15 @@
             <div class="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm shadow-sm">
               <span class="font-medium text-slate-800">${escapeHtml(p.name)}</span>
               <div class="flex items-center gap-1.5">
-                <input type="number" step="0.5" min="0" data-share-person="${escapeHtml(p.id)}" value="${val}" class="exp-share-input w-24 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-right text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+                <span data-preview-share="${escapeHtml(p.id)}" class="text-xs font-semibold text-emerald-700">₹0</span>
+                <input type="number" step="0.5" min="0" data-share-person="${escapeHtml(p.id)}" value="${val}" class="exp-share-input w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-right text-sm text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
                 <span class="text-xs font-semibold text-slate-500">x</span>
               </div>
             </div>
           `;
         }).join('');
       }
+      updateSplitPreview();
     }
 
     function closeExpenseModal() {
@@ -2817,9 +3129,22 @@
       modal.classList.remove('flex');
     }
 
-    function openTripModal() {
-      document.getElementById('tripName').value = '';
-      document.getElementById('tripDate').value = '';
+    function renderTripColorSwatches() {
+      const box = document.getElementById('tripColorSwatches');
+      if (!box) return;
+      box.innerHTML = TRIP_COLORS.map(col => `
+        <button type="button" data-pick-trip-color="${col}" class="h-7 w-7 rounded-full border-2 transition ${selectedTripColor === col ? 'border-slate-900 scale-110' : 'border-transparent'}" style="background-color: ${col}"></button>
+      `).join('');
+    }
+
+    function openTripModal(editId = null) {
+      const trip = editId ? getTrip(editId) : null;
+      document.getElementById('modalTripTitle').textContent = trip ? 'Edit Trip' : 'Create New Trip';
+      document.getElementById('editTripId').value = trip ? trip.id : '';
+      document.getElementById('tripName').value = trip ? trip.name : '';
+      document.getElementById('tripDate').value = trip ? (trip.date || '') : '';
+      selectedTripColor = trip && trip.color ? trip.color : TRIP_COLORS[state.trips.length % TRIP_COLORS.length];
+      renderTripColorSwatches();
       const modal = document.getElementById('modalTrip');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -3148,6 +3473,22 @@
       loadTheme();
       render();
       startCloudPolling();
+      // Register dynamic PWA manifest for mobile Add to Home Screen
+      try {
+        const manifest = {
+          name: 'TripSplit — Multi-Trip Bill Splitter',
+          short_name: 'TripSplit',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#f8fafc',
+          theme_color: '#059669'
+        };
+        const mBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(mBlob);
+        document.head.appendChild(link);
+      } catch (e) {}
       if (window.React && window.ReactDOM && window.ReactDOM.createRoot) {
         const badgeHost = document.createElement('span');
         badgeHost.id = 'reactPoweredMarker';
@@ -3186,8 +3527,14 @@
         render();
       });
 
+      document.getElementById('btnToggleShowArchived').addEventListener('click', () => {
+        showArchivedTrips = !showArchivedTrips;
+        renderTripChips();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
       document.getElementById('btnSelectAllTrips').addEventListener('click', () => {
-        state.selectedTripIds = state.trips.map(t => t.id);
+        state.selectedTripIds = (showArchivedTrips ? state.trips : state.trips.filter(t => !t.archived)).map(t => t.id);
         saveState();
         render();
       });
@@ -3202,8 +3549,33 @@
       document.getElementById('btnCloseExpenseModal').addEventListener('click', closeExpenseModal);
       document.getElementById('btnCancelExpenseModal').addEventListener('click', closeExpenseModal);
 
-      document.getElementById('btnOpenAddTrip').addEventListener('click', openTripModal);
-      document.getElementById('btnAddTripInline').addEventListener('click', openTripModal);
+      document.getElementById('btnOpenAddTrip').addEventListener('click', () => openTripModal());
+      document.getElementById('btnAddTripInline').addEventListener('click', () => openTripModal());
+
+      document.getElementById('btnToggleHidePaid').addEventListener('click', () => {
+        hidePaidTransfers = !hidePaidTransfers;
+        render();
+      });
+
+      document.getElementById('btnSplitSelectAll').addEventListener('click', () => {
+        document.querySelectorAll('.exp-split-check').forEach(cb => { cb.checked = true; });
+        updateSplitPreview();
+      });
+      document.getElementById('btnSplitClearAll').addEventListener('click', () => {
+        document.querySelectorAll('.exp-split-check').forEach(cb => { cb.checked = false; });
+        updateSplitPreview();
+      });
+
+      document.getElementById('expAmount').addEventListener('input', updateSplitPreview);
+      document.getElementById('expAmount').addEventListener('blur', e => {
+        const val = evalMathAmount(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          e.target.value = String(val);
+          updateSplitPreview();
+        }
+      });
+      document.getElementById('expSplitParticipants').addEventListener('input', updateSplitPreview);
+      document.getElementById('expSplitParticipants').addEventListener('change', updateSplitPreview);
       document.getElementById('btnCloseTripModal').addEventListener('click', closeTripModal);
       document.getElementById('btnCancelTripModal').addEventListener('click', closeTripModal);
 
@@ -3233,7 +3605,9 @@
         const category = document.getElementById('expCategory').value;
         const expDate = document.getElementById('expDate').value;
         const description = document.getElementById('expDesc').value.trim();
-        const amount = Math.round(parseFloat(document.getElementById('expAmount').value) * 100) / 100;
+        const note = document.getElementById('expNote').value.trim();
+        const expStatus = document.getElementById('expStatus').value || 'approved';
+        const amount = evalMathAmount(document.getElementById('expAmount').value);
         const valMsg = document.getElementById('expSplitValidation');
 
         if (!description || isNaN(amount) || amount <= 0) {
@@ -3355,6 +3729,8 @@
           category,
           date: expDate,
           description,
+          note,
+          status: expStatus,
           amount,
           payers,
           splitMode: currentSplitMode,
@@ -3366,12 +3742,14 @@
         if (id) {
           const idx = state.expenses.findIndex(item => item.id === id);
           if (idx !== -1) state.expenses[idx] = expObj;
+          logAudit('Edited Expense', `${description} (${formatMoney(amount)})`);
           showToast('Expense updated');
         } else {
           state.expenses.push(expObj);
           if (!state.selectedTripIds.includes(tripId)) {
             state.selectedTripIds.push(tripId);
           }
+          logAudit('Added Expense', `${description} (${formatMoney(amount)})`);
           showToast('Expense added');
         }
 
@@ -3380,26 +3758,46 @@
         render();
       });
 
-      // Save Trip Form
+      // Trip Color Swatches
+      document.getElementById('tripColorSwatches').addEventListener('click', e => {
+        const btn = e.target.closest('[data-pick-trip-color]');
+        if (!btn) return;
+        selectedTripColor = btn.dataset.pickTripColor;
+        renderTripColorSwatches();
+      });
+
+      // Save Trip Form (Create or Edit)
       document.getElementById('formTrip').addEventListener('submit', e => {
         e.preventDefault();
+        const editId = document.getElementById('editTripId').value;
         const name = document.getElementById('tripName').value.trim();
         const date = document.getElementById('tripDate').value.trim();
         if (!name) return;
 
-        const newTrip = {
-          id: 'trip_' + Date.now(),
-          name,
-          date,
-          color: TRIP_COLORS[state.trips.length % TRIP_COLORS.length],
-          updatedAt: Date.now()
-        };
-        state.trips.push(newTrip);
-        state.selectedTripIds.push(newTrip.id);
+        if (editId) {
+          const t = getTrip(editId);
+          if (t) {
+            t.name = name;
+            t.date = date;
+            t.color = selectedTripColor;
+            t.updatedAt = Date.now();
+          }
+          showToast(`Trip "${name}" updated`);
+        } else {
+          const newTrip = {
+            id: 'trip_' + Date.now(),
+            name,
+            date,
+            color: selectedTripColor,
+            updatedAt: Date.now()
+          };
+          state.trips.push(newTrip);
+          state.selectedTripIds.push(newTrip.id);
+          showToast(`Trip "${name}" created`);
+        }
         saveState();
         closeTripModal();
         render();
-        showToast(`Trip "${name}" created`);
       });
 
       // Add Person Form
@@ -3420,6 +3818,30 @@
         state.expenseFilterTrip = e.target.value;
         render();
       });
+      document.getElementById('filterExpenseCategory').addEventListener('change', e => {
+        expenseFilterCategory = e.target.value;
+        const activeExp = state.expenses.filter(exp => state.selectedTripIds.includes(exp.tripId));
+        renderExpensesView(activeExp);
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('filterDateFrom').addEventListener('change', e => {
+        expenseDateFrom = e.target.value;
+        const activeExp = state.expenses.filter(exp => state.selectedTripIds.includes(exp.tripId));
+        renderExpensesView(activeExp);
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('filterDateTo').addEventListener('change', e => {
+        expenseDateTo = e.target.value;
+        const activeExp = state.expenses.filter(exp => state.selectedTripIds.includes(exp.tripId));
+        renderExpensesView(activeExp);
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('sortExpenses').addEventListener('change', e => {
+        expenseSort = e.target.value;
+        const activeExp = state.expenses.filter(exp => state.selectedTripIds.includes(exp.tripId));
+        renderExpensesView(activeExp);
+        if (window.lucide) window.lucide.createIcons();
+      });
       document.getElementById('searchExpenses').addEventListener('input', e => {
         state.expenseSearch = e.target.value;
         const activeExp = state.expenses.filter(exp => state.selectedTripIds.includes(exp.tripId));
@@ -3427,8 +3849,150 @@
         if (window.lucide) window.lucide.createIcons();
       });
 
-      // Edit / Delete Expense
+      // Workspace Switcher & Add Workspace
+      document.getElementById('workspaceSelect').addEventListener('change', e => {
+        const targetId = e.target.value;
+        if (!Array.isArray(state.workspaces)) {
+          state.workspaces = [{ id: 'default', name: 'Default Group' }];
+        }
+        const currentId = state.activeWorkspaceId || 'default';
+        if (!state.workspaceVault) state.workspaceVault = {};
+        state.workspaceVault[currentId] = {
+          people: state.people || [],
+          trips: state.trips || [],
+          expenses: state.expenses || [],
+          selectedTripIds: state.selectedTripIds || [],
+          settledTransfers: state.settledTransfers || {}
+        };
+        const nextData = state.workspaceVault[targetId] || { people: [], trips: [], expenses: [], selectedTripIds: [], settledTransfers: {} };
+        state.activeWorkspaceId = targetId;
+        state.people = nextData.people;
+        state.trips = nextData.trips;
+        state.expenses = nextData.expenses;
+        state.selectedTripIds = nextData.selectedTripIds;
+        state.settledTransfers = nextData.settledTransfers;
+        saveState();
+        render();
+        showToast('Switched workspace');
+      });
+
+      document.getElementById('formAddWorkspace').addEventListener('submit', e => {
+        e.preventDefault();
+        const inp = document.getElementById('inputWorkspaceName');
+        const name = inp.value.trim();
+        if (!name) return;
+        if (!Array.isArray(state.workspaces)) state.workspaces = [{ id: 'default', name: 'Default Group' }];
+        const id = 'ws_' + Date.now();
+        state.workspaces.push({ id, name });
+        inp.value = '';
+        saveState();
+        render();
+        showToast(`Workspace "${name}" added`);
+      });
+
+      document.getElementById('btnSaveSnapshot').addEventListener('click', () => {
+        createSnapshot('Manual Snapshot');
+        logAudit('Saved Snapshot', `${state.trips.length} trips, ${state.expenses.length} expenses`);
+        saveState();
+        render();
+        showToast('Snapshot saved');
+      });
+
+      document.getElementById('btnRunSelfTest').addEventListener('click', () => {
+        const t1 = solveSettlement([{ amount: 1000, payers: { p_1: 1000 }, splits: { p_1: 500, p_2: 500 } }]);
+        const ok1 = t1.totalSpend === 1000;
+        const ok2 = evalMathAmount('500+250*2') === 1000;
+        const ok3 = formatMoney(1234.56) === '₹1,235';
+        const passed = [ok1, ok2, ok3].filter(Boolean).length;
+        showToast(`Math Self-Test: ${passed}/3 checks passed`);
+      });
+
+      document.getElementById('reportsContainer').addEventListener('click', e => {
+        const snapBtn = e.target.closest('[data-restore-snapshot]');
+        if (!snapBtn) return;
+        const sn = (state.snapshots || []).find(item => item.id === snapBtn.dataset.restoreSnapshot);
+        if (!sn || !sn.data) return;
+        openConfirm('Rollback to Snapshot', `Restore "${sn.label}" from ${sn.ts}?`, () => {
+          createSnapshot('Auto-Backup Before Rollback');
+          state.people = JSON.parse(JSON.stringify(sn.data.people || []));
+          state.trips = JSON.parse(JSON.stringify(sn.data.trips || []));
+          state.expenses = JSON.parse(JSON.stringify(sn.data.expenses || []));
+          state.selectedTripIds = JSON.parse(JSON.stringify(sn.data.selectedTripIds || []));
+          state.settledTransfers = JSON.parse(JSON.stringify(sn.data.settledTransfers || {}));
+          logAudit('Rolled Back', sn.label);
+          saveState();
+          render();
+          showToast('Snapshot restored');
+        });
+      });
+
+      document.getElementById('formFirebaseAuth').addEventListener('submit', async e => {
+        e.preventDefault();
+        const apiKey = document.getElementById('fbApiKey').value.trim();
+        const authDomain = document.getElementById('fbAuthDomain').value.trim();
+        if (!apiKey || !authDomain || typeof firebase === 'undefined') {
+          showToast('Enter Firebase apiKey & authDomain');
+          return;
+        }
+        try {
+          if (!firebase.apps.length) firebase.initializeApp({ apiKey, authDomain });
+          const provider = new firebase.auth.GoogleAuthProvider();
+          const cred = await firebase.auth().signInWithPopup(provider);
+          fbAuthUser = cred.user;
+          fbAuthToken = await cred.user.getIdToken();
+          document.getElementById('authUserBadge').textContent = fbAuthUser.email || 'Signed In';
+          document.getElementById('btnFirebaseSignOut').classList.remove('hidden');
+          showToast('Signed in with Google');
+          startCloudPolling();
+        } catch (err) {
+          showToast('Google Sign-In cancelled or config invalid');
+        }
+      });
+
+      document.getElementById('btnFirebaseSignOut').addEventListener('click', async () => {
+        try {
+          if (typeof firebase !== 'undefined' && firebase.apps.length) await firebase.auth().signOut();
+        } catch (e) {}
+        fbAuthUser = null;
+        fbAuthToken = null;
+        document.getElementById('authUserBadge').textContent = 'Not Signed In';
+        document.getElementById('btnFirebaseSignOut').classList.add('hidden');
+        showToast('Signed out');
+      });
+
+      // Cycle Approval Status / Clone / Edit / Delete Expense
       document.getElementById('expensesList').addEventListener('click', e => {
+        const statusBtn = e.target.closest('[data-cycle-status]');
+        if (statusBtn) {
+          if (isReadOnly()) return;
+          const exp = state.expenses.find(item => item.id === statusBtn.dataset.cycleStatus);
+          if (exp) {
+            const order = ['approved', 'pending', 'flagged'];
+            const next = order[(order.indexOf(exp.status || 'approved') + 1) % order.length];
+            exp.status = next;
+            exp.updatedAt = Date.now();
+            logAudit('Status Changed', `${exp.description} -> ${next}`);
+            saveState();
+            render();
+            showToast(`Marked ${next}`);
+          }
+          return;
+        }
+        const cloneBtn = e.target.closest('[data-clone-expense]');
+        if (cloneBtn) {
+          const orig = state.expenses.find(item => item.id === cloneBtn.dataset.cloneExpense);
+          if (orig) {
+            const cloned = JSON.parse(JSON.stringify(orig));
+            cloned.id = 'e_' + Date.now();
+            cloned.description = orig.description + ' (Copy)';
+            cloned.updatedAt = Date.now();
+            state.expenses.push(cloned);
+            saveState();
+            render();
+            showToast('Expense duplicated');
+          }
+          return;
+        }
         const editBtn = e.target.closest('[data-edit-expense]');
         if (editBtn) {
           openExpenseModal(editBtn.dataset.editExpense);
@@ -3450,6 +4014,46 @@
 
       // Delete Trip / Person
       document.getElementById('manageTripsList').addEventListener('click', e => {
+        const editTripBtn = e.target.closest('[data-edit-trip]');
+        if (editTripBtn) {
+          openTripModal(editTripBtn.dataset.editTrip);
+          return;
+        }
+        const cloneTripBtn = e.target.closest('[data-clone-trip]');
+        if (cloneTripBtn) {
+          const origTrip = getTrip(cloneTripBtn.dataset.cloneTrip);
+          if (origTrip) {
+            const newId = 'trip_' + Date.now();
+            state.trips.push({
+              id: newId,
+              name: origTrip.name + ' (Copy)',
+              date: origTrip.date || '',
+              color: origTrip.color || TRIP_COLORS[0],
+              updatedAt: Date.now()
+            });
+            state.selectedTripIds.push(newId);
+            saveState();
+            render();
+            showToast(`Trip "${origTrip.name}" duplicated`);
+          }
+          return;
+        }
+        const archBtn = e.target.closest('[data-archive-trip]');
+        if (archBtn) {
+          const tid = archBtn.dataset.archiveTrip;
+          const trip = getTrip(tid);
+          if (trip) {
+            trip.archived = !trip.archived;
+            trip.updatedAt = Date.now();
+            if (trip.archived) {
+              state.selectedTripIds = state.selectedTripIds.filter(id => id !== tid);
+            }
+            saveState();
+            render();
+            showToast(trip.archived ? 'Trip archived' : 'Trip unarchived');
+          }
+          return;
+        }
         const delBtn = e.target.closest('[data-delete-trip]');
         if (!delBtn) return;
         const tid = delBtn.dataset.deleteTrip;
@@ -3467,7 +4071,42 @@
         });
       });
 
+      const closeRenameMember = () => {
+        const m = document.getElementById('modalRenameMember');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+      document.getElementById('btnCloseRenameMember').addEventListener('click', closeRenameMember);
+      document.getElementById('btnCancelRenameMember').addEventListener('click', closeRenameMember);
+      document.getElementById('formRenameMember').addEventListener('submit', e => {
+        e.preventDefault();
+        const pid = document.getElementById('renameMemberId').value;
+        const newName = document.getElementById('renameMemberInput').value.trim();
+        if (!newName) return;
+        const p = state.people.find(item => item.id === pid);
+        if (p) {
+          p.name = newName;
+          p.updatedAt = Date.now();
+          saveState();
+          render();
+          showToast(`Renamed to ${newName}`);
+        }
+        closeRenameMember();
+      });
+
       document.getElementById('managePeopleList').addEventListener('click', e => {
+        const renBtn = e.target.closest('[data-rename-person]');
+        if (renBtn) {
+          const p = state.people.find(item => item.id === renBtn.dataset.renamePerson);
+          if (p) {
+            document.getElementById('renameMemberId').value = p.id;
+            document.getElementById('renameMemberInput').value = p.name;
+            const m = document.getElementById('modalRenameMember');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+          }
+          return;
+        }
         const delBtn = e.target.closest('[data-delete-person]');
         if (!delBtn) return;
         const pid = delBtn.dataset.deletePerson;
@@ -3487,78 +4126,25 @@
         showToast('Member removed');
       });
 
-      // Share Lock & Unlock Modals
-      const closeShareModal = () => {
-        const m = document.getElementById('modalShareLock');
-        m.classList.add('hidden');
-        m.classList.remove('flex');
-      };
-      const closeUnlockModal = () => {
-        const m = document.getElementById('modalUnlock');
-        m.classList.add('hidden');
-        m.classList.remove('flex');
-      };
-
-      document.getElementById('btnShareLink').addEventListener('click', () => {
-        document.getElementById('sharePasswordInput').value = '';
-        document.getElementById('shareLinkResultBox').classList.add('hidden');
-        const m = document.getElementById('modalShareLock');
-        m.classList.remove('hidden');
-        m.classList.add('flex');
-      });
-      document.getElementById('btnCloseShareModal').addEventListener('click', closeShareModal);
-      document.getElementById('btnCancelShareModal').addEventListener('click', closeShareModal);
-
-      document.getElementById('formShareLock').addEventListener('submit', async e => {
-        e.preventDefault();
-        const pw = document.getElementById('sharePasswordInput').value;
-        if (!pw || pw.length < 3) return;
-        const hashHex = await hashPassword(pw);
+      // 1-Click Read-Only Share Link (No password, strictly non-editable)
+      document.getElementById('btnShareLink').addEventListener('click', async () => {
         const baseUrl = window.location.href.split('#')[0];
         let shareUrl = '';
         if (getCloudEndpoint()) {
-          state.lockHash = hashHex;
           await pushToCloud();
-          saveState();
-          shareUrl = `${baseUrl}${encodeShortRoomFragment(state.cloudSync, hashHex)}`;
+          shareUrl = `${baseUrl}${encodeShortRoomFragment(state.cloudSync, '#r=')}`;
         } else {
-          const payload = { ...state, lockHash: hashHex };
+          const payload = { ...state };
+          delete payload.lockHash;
+          delete payload.adminHash;
           shareUrl = `${baseUrl}${encodeShareFragment(payload, '#z=')}`;
         }
-        const urlInput = document.getElementById('shareGeneratedUrl');
-        urlInput.value = shareUrl;
-        document.getElementById('shareLinkResultBox').classList.remove('hidden');
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(shareUrl).then(() => {
-            showToast('Locked share link copied');
+            showToast('Read-only share link copied!');
           }).catch(() => fallbackCopy(shareUrl));
         } else {
           fallbackCopy(shareUrl);
-        }
-      });
-
-      document.getElementById('btnOpenUnlock').addEventListener('click', () => {
-        document.getElementById('unlockPasswordInput').value = '';
-        document.getElementById('unlockErrorMsg').classList.add('hidden');
-        const m = document.getElementById('modalUnlock');
-        m.classList.remove('hidden');
-        m.classList.add('flex');
-      });
-      document.getElementById('btnCloseUnlockModal').addEventListener('click', closeUnlockModal);
-      document.getElementById('btnCancelUnlockModal').addEventListener('click', closeUnlockModal);
-
-      document.getElementById('formUnlock').addEventListener('submit', async e => {
-        e.preventDefault();
-        const pw = document.getElementById('unlockPasswordInput').value;
-        const enteredHash = await hashPassword(pw);
-        const matchesLock = state.lockHash && (enteredHash === state.lockHash || (state.lockHash.length <= 12 && enteredHash.startsWith(state.lockHash)));
-        if (matchesLock) {
-          isUnlocked = true;
-          closeUnlockModal();
-          render();
-          showToast('Unlocked for editing');
-        } else {
-          document.getElementById('unlockErrorMsg').classList.remove('hidden');
         }
       });
 
@@ -3615,6 +4201,58 @@
       document.getElementById('btnReportCsv').addEventListener('click', exportCsv);
       document.getElementById('btnReportPdf').addEventListener('click', exportPdfReport);
 
+      // 1-Tap Personal Member WhatsApp Card
+      let currentMemberCardText = '';
+      const closeMemberCard = () => {
+        const m = document.getElementById('modalMemberCard');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+      document.getElementById('btnCloseMemberCard').addEventListener('click', closeMemberCard);
+      document.getElementById('balancesTableBody').addEventListener('click', e => {
+        const btn = e.target.closest('[data-open-member-card]');
+        if (!btn) return;
+        const pid = btn.dataset.openMemberCard;
+        const { balances, transfers } = computeCombinedSettlement();
+        const bal = balances.find(b => b.id === pid);
+        if (!bal) return;
+        const tripNames = state.trips.filter(t => state.selectedTripIds.includes(t.id)).map(t => t.name).join(', ');
+        const myTransfers = transfers.filter(t => t.fromId === pid || t.toId === pid);
+        const lines = [
+          `*TripSplit Summary for ${bal.name}*`,
+          `Trips: ${tripNames || 'None'}`,
+          `Total Paid: ${formatMoney(bal.paid)}`,
+          `Fair Share: ${formatMoney(bal.share)}`,
+          bal.net > 0.01 ? `Status: Gets back ${formatMoney(bal.net)}` : bal.net < -0.01 ? `Status: Has to pay ${formatMoney(-bal.net)}` : 'Status: Settled',
+          '',
+          '*Payments:*'
+        ];
+        if (myTransfers.length === 0) {
+          lines.push('All settled up!');
+        } else {
+          myTransfers.forEach(t => {
+            lines.push(t.fromId === pid ? `- Pay ${t.toName}: ${formatMoney(t.amount)}` : `- Receive from ${t.fromName}: ${formatMoney(t.amount)}`);
+          });
+        }
+        currentMemberCardText = lines.join('\n');
+        document.getElementById('memberCardTitle').textContent = `${bal.name} — Personal Summary`;
+        document.getElementById('memberCardBody').textContent = currentMemberCardText.replace(/\*/g, '');
+        const m = document.getElementById('modalMemberCard');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+      document.getElementById('btnCopyMemberCard').addEventListener('click', () => {
+        const clean = currentMemberCardText.replace(/\*/g, '');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(clean).then(() => showToast('Member summary copied')).catch(() => fallbackCopy(clean));
+        } else {
+          fallbackCopy(clean);
+        }
+      });
+      document.getElementById('btnWhatsAppMemberCard').addEventListener('click', () => {
+        window.open(`https://wa.me/?text=${encodeURIComponent(currentMemberCardText)}`, '_blank', 'noopener,noreferrer');
+      });
+
       document.getElementById('btnCopySummary').addEventListener('click', copyCombinedSummary);
       document.getElementById('btnWhatsAppShare').addEventListener('click', shareOnWhatsApp);
       document.getElementById('btnExportPdf').addEventListener('click', exportPdfReport);
@@ -3629,7 +4267,9 @@
           try {
             const parsed = JSON.parse(ev.target.result);
             if (parsed && Array.isArray(parsed.people) && Array.isArray(parsed.trips) && Array.isArray(parsed.expenses)) {
+              const prevCloud = state.cloudSync || null;
               state = parsed;
+              if (!state.cloudSync && prevCloud) state.cloudSync = prevCloud;
               if (!state.settledTransfers) state.settledTransfers = {};
               saveState();
               render();
@@ -3645,38 +4285,7 @@
         e.target.value = '';
       });
 
-      // Shared Link Sync Actions
-      document.getElementById('btnCopyUpdatedLink').addEventListener('click', () => {
-        const baseUrl = window.location.href.split('#')[0];
-        const shareUrl = getCloudEndpoint()
-          ? `${baseUrl}${encodeShortRoomFragment(state.cloudSync, state.lockHash)}`
-          : `${baseUrl}${encodeShareFragment(state, '#z=')}`;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(shareUrl).then(() => {
-            showToast('Updated link copied — send it back to sync');
-          }).catch(() => fallbackCopy(shareUrl));
-        } else {
-          fallbackCopy(shareUrl);
-        }
-      });
 
-      document.getElementById('btnSaveSharedToLocal').addEventListener('click', () => {
-        isSharedView = false;
-        isUnlocked = true;
-        const cleanState = { ...state };
-        delete cleanState.lockHash;
-        state = cleanState;
-        try {
-          if (window.location.hash && window.history && window.history.replaceState) {
-            window.history.replaceState(null, '', window.location.pathname + window.location.search);
-          }
-        } catch (e) {
-          // Ignore history errors
-        }
-        saveState();
-        render();
-        showToast('Shared data saved to your device');
-      });
 
       // Settings Modal
       const closeSettingsModal = () => {
@@ -3767,27 +4376,11 @@
         }
       });
 
-      document.getElementById('btnCopyDirectCloudLink').addEventListener('click', () => {
-        if (!getCloudEndpoint()) {
-          showToast('Connect Cloud Sync first');
-          return;
-        }
-        const baseUrl = window.location.href.split('#')[0];
-        const directUrl = `${baseUrl}${encodeShortRoomFragment(state.cloudSync, null)}`;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(directUrl).then(() => {
-            showToast('Direct cloud link copied for your devices');
-          }).catch(() => fallbackCopy(directUrl));
-        } else {
-          fallbackCopy(directUrl);
-        }
-      });
-
       const toggleDarkMode = () => {
         const isDark = !document.documentElement.classList.contains('dark');
         const accent = document.documentElement.getAttribute('data-accent') || 'emerald';
         applyTheme(isDark, accent);
-        if (window.lucide) window.lucide.createIcons();
+        render();
       };
       document.getElementById('btnToggleTheme').addEventListener('click', toggleDarkMode);
       document.getElementById('btnSettingsToggleDark').addEventListener('click', toggleDarkMode);
@@ -3872,8 +4465,10 @@
       document.getElementById('btnResetDemo').addEventListener('click', () => {
         openResetAuth('Reset Demo Data', 'Restore the sample trips and expenses.', () => {
           const preservedAdmin = state.adminHash || null;
+          const preservedCloud = state.cloudSync || null;
           state = JSON.parse(JSON.stringify(DEFAULT_STATE));
           if (preservedAdmin) state.adminHash = preservedAdmin;
+          if (preservedCloud) state.cloudSync = preservedCloud;
           saveState();
           render();
           showToast('Demo data restored');
@@ -3883,6 +4478,7 @@
       document.getElementById('btnResetAll').addEventListener('click', () => {
         openResetAuth('Clear All Data', 'Remove all trips, expenses, and members to start from scratch.', () => {
           const preservedAdmin = state.adminHash || null;
+          const preservedCloud = state.cloudSync || null;
           isSharedView = false;
           isUnlocked = true;
           try {
@@ -3901,6 +4497,7 @@
             expenseFilterTrip: 'ALL',
             expenseSearch: '',
             adminHash: preservedAdmin,
+            cloudSync: preservedCloud,
             people: [],
             trips: [],
             expenses: []
