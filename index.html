@@ -1528,7 +1528,7 @@
       const url = getCloudEndpoint();
       if (!url) return false;
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const remote = await res.json();
         if (!remote || typeof remote !== 'object') {
@@ -4941,7 +4941,7 @@
         let loadedFromRoom = false;
 
         try {
-          const res = await fetch(endpoint);
+          const res = await fetch(endpoint, { cache: 'no-store' });
           if (res.ok) {
             const remote = await res.json();
             if (remote && typeof remote === 'object') {
